@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digitaler Assistent: Gegenwartssprache G3</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Verstecke Lektionen standardmäßig */
+        .lesson-content {
+            display: none;
+        }
+        /* Zeige die aktive Lektion */
+        .lesson-content.active {
+            display: block;
+        }
+
+        /* Klickbares Vokabular */
+        .vocab {
+            color: #007bff;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: underline;
+            text-decoration-style: dotted;
+        }
+        .vocab:hover {
+            color: #0056b3;
+        }
+
+        /* Modal-Styling */
+        .modal-container {
+            display: none; /* Standardmäßig versteckt */
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.5);
+            /* Flexbox für Zentrierung */
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-container.active {
+            display: flex;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: auto;
+            padding: 24px;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            animation: slide-down 0.3s ease-out;
+        }
+        @keyframes slide-down {
+            from {
+                transform: translateY(-30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        .modal-close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .modal-close:hover,
+        .modal-close:focus {
+            color: black;
+        }
+
+        /* Flashcard-Styling */
+        .flashcard-view {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #f0f4f8;
+            z-index: 150;
+            padding: 20px;
+        }
+        .flashcard-view.active {
+            display: block;
+        }
+        .flashcard-container {
+            width: 100%;
+            max-width: 600px;
+            height: 300px;
+            margin: 40px auto;
+            perspective: 1000px;
+        }
+        .flashcard-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .flashcard-container.is-flipped .flashcard-inner {
+            transform: rotateY(180deg);
+        }
+        .flashcard-front, .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .flashcard-front {
+            background-color: #ffffff;
+            color: black;
+            border: 1px solid #ddd;
+        }
+        .flashcard-back {
+            background-color: #4a5568;
+            color: white;
+            transform: rotateY(180deg);
+        }
+
+        /* Sidebar & Mobile Menu */
+        #sidebar {
+            transition: transform 0.3s ease-in-out;
+        }
+        @media (max-width: 768px) {
+            #sidebar {
+                transform: translateX(-100%);
+            }
+            #sidebar.active {
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- Globales Vokabular-Objekt -->
+    <script>
+        const vocabulary = {
+            "gekürt": {
+                serbian: "izabran, proglašen",
+                example: "Sie wurde zur Siegerin gekürt. (Proglašena je za pobednicu.)"
+            },
+            "bezieht sich darauf": {
+                serbian: "odnosi se na to",
+                example: "Die Frage bezieht sich darauf, was gestern passiert ist. (Pitanje se odnosi na to šta se juče dogodilo.)"
+            },
+            "zusammengebrochen": {
+                serbian: "raspala se, srušila se",
+                example: "Die alte Brücke ist zusammengebrochen. (Stari most se srušio.)"
+            },
+            "begründeten": {
+                serbian: "obrazložili",
+                example: "Die Jury begründete ihre Entscheidung. (Žiri je obrazložio svoju odluku.)"
+            },
+            "Klimaschönfärberei": {
+                serbian: "ulepšavanje klime (greenwashing)",
+                example: "Der Firma wird Klimaschönfärberei vorgeworfen. (Kompaniji se prebacuje ulepšavanje klime.)"
+            },
+            "aufmerksam machen": {
+                serbian: "skrenuti pažnju",
+                example: "Ich möchte Sie auf ein Problem aufmerksam machen. (Želeo bih da Vam skrenem pažnju na jedan problem.)"
+            },
+            "abzuwerten": {
+                serbian: "omalovažavati, degradirati",
+                example: "Es ist nicht fair, die Arbeit anderer abzuwerten. (Nije fer omalovažavati tuđi rad.)"
+            },
+            "Alltagsrassismus": {
+                serbian: "svakodnevni rasizam",
+                example: "Kleine Bemerkungen können auch Alltagsrassismus sein. (Male primedbe takođe mogu biti svakodnevni rasizam.)"
+            },
+            "Trennung": {
+                serbian: "razdvajanje, podela",
+                example: "Nach der Trennung ihrer Eltern zog sie in eine andere Stadt. (Nakon razdvajanja njenih roditelja, preselila se u drugi grad.)"
+            },
+            "angeblich": {
+                serbian: "navodno",
+                example: "Er hat angeblich im Lotto gewonnen. (On je navodno dobio na lotou.)"
+            },
+            "scherzhaft": {
+                serbian: "šaljivo",
+                example: "Das habe ich nur scherzhaft gemeint. (Mislio sam to samo šaljivo.)"
+            },
+            "beeinflusst": {
+                serbian: "utiče",
+                example: "Das Wetter beeinflusst meine Laune. (Vreme utiče na moje raspoloženje.)"
+            },
+            "Zeitgeist": {
+                serbian: "duh vremena",
+                example: "Dieses Lied fängt den Zeitgeist der 90er perfekt ein. (Ova pesma savršeno hvata duh vremena 90-ih.)"
+            },
+            "Gegenüber": {
+                serbian: "sagovornik",
+                example: "Mein Gegenüber am Tisch war sehr still. (Moj sagovornik za stolom je bio veoma tih.)"
+            },
+            "Sprachlosigkeit": {
+                serbian: "zanemelost, nedostatak reči",
+                example: "Er starrte mich mit purer Sprachlosigkeit an. (Gledao me je potpuno zanemeo.)"
+            },
+            "Selbstbefriedigung": {
+                serbian: "samozadovoljavanje",
+                example: "Das Thema Selbstbefriedigung ist oft ein Tabu. (Tema samozadovoljavanja je često tabu.)"
+            },
+            "ursprüngliche": {
+                serbian: "prvobitno, originalno",
+                example: "Die ursprüngliche Bedeutung des Wortes ist verloren gegangen. (Prvobitno značenje reči se izgubilo.)"
+            },
+            "überzeugen": {
+                serbian: "ubediti",
+                example: "Er konnte die Jury mit seinen Argumenten überzeugen. (Uspeo je da ubedi žiri svojim argumentima.)"
+            },
+            "diskutieren": {
+                serbian: "diskutovati",
+                example: "Wir müssen über den neuen Plan diskutieren. (Moramo diskutovati o novom planu.)"
+            },
+            "jammern": {
+                serbian: "kukati, jadikovati",
+                example: "Hör auf zu jammern und tu etwas! (Prestani da kukaš i uradi nešto!)"
+            },
+            "murmeln": {
+                serbian: "mrmljati",
+                example: "Er murmelte etwas Unverständliches in seinen Bart. (Promrmljao je nešto nerazumljivo sebi u bradu.)"
+            },
+            "behaupten": {
+                serbian: "tvrditi",
+                example: "Sie behauptet, ihn nie gesehen zu haben. (Ona tvrdi da ga nikada nije videla.)"
+            },
+            "flüstern": {
+                serbian: "šaputati",
+                example: "Sie flüsterte ihm ein Geheimnis ins Ohr. (Šapnula mu je tajnu u uvo.)"
+            },
+            "zugeben": {
+                serbian: "priznati",
+                example: "Er musste seinen Fehler zugeben. (Morao je da prizna svoju grešku.)"
+            },
+            "debattieren": {
+                serbian: "debatovati",
+                example: "Die Politiker debattieren stundenlang über das Gesetz. (Političari satima debatu o zakonu.)"
+            },
+            "vorwerfen": {
+                serbian: "prebacivati, optuživati",
+                example: "Man kann ihm nichts vorwerfen. (Ne može mu se ništa prebaciti.)"
+            },
+            "leugnen": {
+                serbian: "poricati",
+                example: "Er kann die Wahrheit nicht länger leugnen. (Ne može više poricati istinu.)"
+            },
+            "kreischen": {
+                serbian: "kreštati, vrištati",
+                example: "Die Fans fingen an zu kreischen, als der Star auf die Bühne kam. (Fanovi su počeli da vrište kada je zvezda izašla na binu.)"
+            },
+            "schwatzen": {
+                serbian: "brbljati, ćaskati",
+                example: "Die Kinder schwatzen auf dem Schulhof. (Deca brbljaju u školskom dvorištu.)"
+            },
+            "meckern": {
+                serbian: "gunđati, zanovetati",
+                example: "Er meckert ständig über das Essen. (On stalno gunđa zbog hrane.)"
+            },
+            "jubeln": {
+                serbian: "klicati, radovati se",
+                example: "Die Menge jubelte nach dem Tor. (Gomila je klicala nakon gola.)"
+            },
+            "stottern": {
+                serbian: "mucati",
+                example: "Er begann zu stottern, als er nervös wurde. (Počeo je da muca kada je postao nervozan.)"
+            },
+            "faseln": {
+                serbian: "buncati, trabunjati",
+                example: "Er faselte etwas von einer Verschwörung. (Buncao je nešto o zaveri.)"
+            },
+            "bitten": {
+                serbian: "moliti",
+                example: "Darf ich Sie um einen Gefallen bitten? (Smem li Vas zamoliti za uslugu?)"
+            },
+            "versprechen": {
+                serbian: "obećati",
+                example: "Er hat versprochen, pünktlich zu sein. (Obećao je da će biti tačan.)"
+            },
+            "tuscheln": {
+                serbian: "šuškati",
+                example: "Die beiden tuschelten die ganze Zeit in der letzten Reihe. (Njih dvoje su šuškali sve vreme u poslednjem redu.)"
+            },
+            "schimpfen": {
+                serbian: "grditi",
+                example: "Die Mutter schimpfte mit ihrem Sohn. (Majka je grdila svog sina.)"
+            },
+            "lispeln": {
+                serbian: "šuškati (pri govoru)",
+                example: "Das Kind lispelt ein wenig, aber das ist niedlich. (Dete malo šuška, ali to je slatko.)"
+            },
+            "berichten": {
+                serbian: "izveštavati",
+                example: "Der Reporter berichtet live vom Ort des Geschehens. (Reporter izveštava uživo sa lica mesta.)"
+            },
+            "brüllen": {
+                serbian: "drati se, urlati",
+                example: "Der Trainer brüllte Anweisungen auf das Spielfeld. (Trener je urlao instrukcije na teren.)"
+            },
+            "plaudern": {
+                serbian: "ćaskati",
+                example: "Wir saßen im Café und plauderten über alte Zeiten. (Sedeli smo u kafiću i ćaskali o starim vremenima.)"
+            },
+            "nörgeln": {
+                serbian: "zanovetati",
+                example: "Hör auf zu nörgeln, das Wetter können wir nicht ändern. (Prestani da zanovetaš, ne možemo promeniti vreme.)"
+            },
+            "schreien": {
+                serbian: "vikati",
+                example: "Bitte nicht so schreien, ich höre dich gut. (Molim te, ne viči, čujem te dobro.)"
+            },
+            "sich streiten": {
+                serbian: "svađati se",
+                example: "Die Geschwister streiten sich oft um Spielzeug. (Braća i sestre se često svađaju oko igračaka.)"
+            },
+            "labern": {
+                serbian: "baljezgati, previše pričati (sleng)",
+                example: "Er labert schon seit einer Stunde nur Unsinn. (On već sat vremena baljezga samo gluposti.)"
+            },
+            "wispern": {
+                serbian: "šaputati (kao vetar)",
+                example: "Der Wind wisperte in den Blättern. (Vetar je šaputao u lišću.)"
+            },
+            "quatschen": {
+                serbian: "naklapati, tračariti",
+                example: "Komm, lass uns bei einer Tasse Kaffee quatschen. (Hajde da naklapamo uz šoljicu kafe.)"
+            },
+            "argumentieren": {
+                serbian: "argumentovati",
+                example: "Sie kann sehr gut argumentieren und ihre Meinung vertreten. (Ona ume veoma dobro da argumentuje i zastupa svoje mišljenje.)"
+            },
+            "donnern": {
+                serbian: "grmeti, govoriti ljutito",
+                example: "Der Chef donnerte seine Befehle durch den Raum. (Šef je grmeo svoja naređenja po prostoriji.)"
+            },
+            "mitteilen": {
+                serbian: "saopštiti",
+                example: "Ich muss Ihnen leider mitteilen, dass der Zug ausfällt. (Nažalost, moram da Vam saopštim da je voz otkazan.)"
+            },
+            "wahrnehmen": {
+                serbian: "opažati, percipirati",
+                example: "Wie nehmen Sie die aktuelle Situation wahr? (Kako opažate trenutnu situaciju?)"
+            },
+            "behauptet": {
+                serbian: "tvrdi",
+                example: "Die Hypothese behauptet, dass Sprache das Denken formt. (Hipoteza tvrdi da jezik oblikuje mišljenje.)"
+            },
+            "prägt": {
+                serbian: "oblikuje",
+                example: "Die Kindheit prägt den Charakter eines Menschen. (Detinjstvo oblikuje karakter čoveka.)"
+            },
+            "Versuchspersonen": {
+                serbian: "ispitanici",
+                example: "Die Studie hatte 120 Versuchspersonen. (Studija je imala 120 ispitanika.)"
+            },
+            "unterscheidet": {
+                serbian: "razlikuje",
+                example: "Das Gesetz unterscheidet nicht zwischen den Bürgern. (Zakon ne razlikuje među građanima.)"
+            },
+            "Dialekt": {
+                serbian: "dijalekt",
+                example: "In Bayern sprechen viele Leute einen starken Dialekt. (U Bavarskoj mnogi ljudi govore jakim dijalektom.)"
+            },
+            "Amtssprache": {
+                serbian: "službeni jezik",
+                example: "Deutsch ist die einzige Amtssprache in Deutschland. (Nemački je jedini službeni jezik u Nemačkoj.)"
+            },
+            "Umgangssprache": {
+                serbian: "kolokvijalni jezik",
+                example: "'Was geht ab?' ist ein typischer Ausdruck der Umgangssprache. ('Šta ima?' je tipičan izraz kolokvijalnog jezika.)"
+            },
+            "Jugendsprache": {
+                serbian: "omladinski žargon",
+                example: "Das Wort 'cringe' kommt aus der Jugendsprache. (Reč 'cringe' dolazi iz omladinskog žargona.)"
+            },
+            "Muttersprache": {
+                serbian: "maternji jezik",
+                example: "Meine Muttersprache ist Serbisch. (Moj maternji jezik je srpski.)"
+            },
+            "Fremdsprache": {
+                serbian: "strani jezik",
+                example: "Englisch ist eine wichtige Fremdsprache. (Engleski je važan strani jezik.)"
+            },
+            "Schriftsprache": {
+                serbian: "književni jezik",
+                example: "In offiziellen Briefen sollte man die Schriftsprache verwenden. (U zvaničnim pismima treba koristiti književni jezik.)"
+            },
+            "Zeichensprache": {
+                serbian: "znakovni jezik",
+                example: "Gehörlose Menschen kommunizieren oft mit Zeichensprache. (Gluve osobe često komuniciraju znakovnim jezikom.)"
+            },
+            "Fachsprache": {
+                serbian: "stručni jezik",
+                example: "Die medizinische Fachsprache ist für Laien schwer zu verstehen. (Medicinski stručni jezik je laicima teško razumljiv.)"
+            },
+            "abgehauen": {
+                serbian: "pobegao",
+                example: "Der Häftling ist aus dem Gefängnis abgehauen. (Zatvorenik je pobegao iz zatvora.)"
+            },
+            "rumhängen": {
+                serbian: "visiti (negde), biti okačen",
+                example: "Überall hängen Fahndungsfotos rum. (Svuda vise poternice.)"
+            },
+            "Kneipe": {
+                serbian: "kafana, pab",
+                example: "Lass uns heute Abend in die Kneipe gehen. (Hajde da idemo večeras u kafanu.)"
+            },
+            "gecheckt": {
+                serbian: "proveren",
+                example: "Die Polizei hat unsere Ausweise gecheckt. (Policija je proverila naše lične karte.)"
+            },
+            "Dusel": {
+                serbian: "sreća (sleng)",
+                example: "Er hat immer so ein Dusel bei Prüfungen. (On uvek ima toliko sreće na ispitima.)"
+            },
+            "erwischt": {
+                serbian: "uhvaćen",
+                example: "Der Dieb wurde auf frischer Tat erwischt. (Lopov je uhvaćen na delu.)"
+            },
+            "Bullen": {
+                serbian: "panduri (sleng za policiju)",
+                example: "Jemand hat die Bullen gerufen. (Neko je pozvao pandure.)"
+            },
+            "raffen": {
+                serbian: "skontati, shvatiti (sleng)",
+                example: "Ich raffe diese Matheaufgabe einfach nicht. (Jednostavno ne kontam ovaj zadatak iz matematike.)"
+            },
+            "schnappen": {
+                serbian: "ščepati, uhvatiti",
+                example: "Die Polizei konnte den Täter schnell schnappen. (Policija je uspela brzo da ščepa počinioca.)"
+            },
+            "wurst": {
+                serbian: "svejedno (kolok.)",
+                example: "Mir ist das völlig wurst, was er denkt. (Potpuno mi je svejedno šta on misli.)"
+            },
+            "Bock haben": {
+                serbian: "imati želju/volju za nečim",
+                example: "Hast du Bock, ins Kino zu gehen? (Imaš li volje da idemo u bioskop?)"
+            },
+            "bescheuert": {
+                serbian: "blesav, glup",
+                example: "Das war eine total bescheuerte Idee. (To je bila totalno blesava ideja.)"
+            },
+            "nicht ganz dicht sein": {
+                serbian: "ne biti sasvim čist (u glavi)",
+                example: "Der Typ muss nicht ganz dicht sein, so wie der fährt. (Taj tip mora da nije sasvim čist, kako vozi.)"
+            },
+            "Digga": {
+                serbian: "ortak, burazer (sleng)",
+                example: "Was geht, Digga? (Šta ima, burazeru?)"
+            },
+            "flexen": {
+                serbian: "hvaliti se, razmetati se",
+                example: "Er muss immer mit seiner neuen Uhr flexen. (On uvek mora da se hvali svojim novim satom.)"
+            },
+            "Alman": {
+                serbian: "tipičan Nemac (često pežorativno)",
+                example: "Socken in Sandalen - das ist so Alman. (Čarape u sandalama - to je tako tipično nemački.)"
+            },
+            "delulu": {
+                serbian: "u zabludi, nerealan (od 'delusional')",
+                example: "Sie denkt, er liebt sie, aber sie ist total delulu. (Ona misli da je on voli, ali je totalno u zabludi.)"
+            },
+            "caught in 4k": {
+                serbian: "uhvaćen na delu (u visokoj rezoluciji)",
+                example: "Er hat gelogen und wurde caught in 4k. (Lagao je i uhvaćen je na delu.)"
+            },
+            "Rizz": {
+                serbian: "šarm, sposobnost muvanja",
+                example: "Der neue Kollege hat echt Rizz. (Novi kolega baš ima šarma.)"
+            },
+            "Sigma": {
+                serbian: "samouverena, nezavisna osoba",
+                example: "Er geht seinen eigenen Weg, ein echter Sigma. (On ide svojim putem, pravi sigma.)"
+            },
+            "Drip": {
+                serbian: "dobar stil, kul odeća",
+                example: "Wow, dein neuer Mantel hat Drip. (Vau, tvoj novi kaput ima stila.)"
+            },
+            "Inshallah": {
+                serbian: "ako Bog da",
+                example: "Wir sehen uns morgen, Inshallah. (Vidimo se sutra, ako Bog da.)"
+            },
+            "bodenlos": {
+                serbian: "veoma loše, grozno (dosl. 'bez dna')",
+                example: "Sein Verhalten war einfach bodenlos. (Njegovo ponašanje je bilo prosto grozno.)"
+            },
+            "busy": {
+                serbian: "zauzet",
+                example: "Ich kann nicht, ich bin gerade total busy. (Ne mogu, trenutno sam totalno zauzet.)"
+            },
+            "Smalltalk": {
+                serbian: "neobavezno ćaskanje",
+                example: "Vor dem Meeting hatten wir nur Zeit für Smalltalk. (Pre sastanka imali smo vremena samo za neobavezno ćaskanje.)"
+            },
+            "chatten": {
+                serbian: "ćaskati (online)",
+                example: "Wir chatten jeden Abend über WhatsApp. (Ćaskamo svako veče preko WhatsApp-a.)"
+            },
+            "cool": {
+                serbian: "kul, super",
+                example: "Das ist ein echt cooler Song. (Ovo je baš kul pesma.)"
+            },
+            "call": {
+                serbian: "pozvati (telefonom)",
+                example: "Gib mir einen Call, wenn du da bist. (Pozovi me kad stigneš.)"
+            },
+            "see you": {
+                serbian: "vidimo se",
+                example: "Okay, tschüss, see you! (Ok, ćao, vidimo se!)"
+            },
+            "Event": {
+                serbian: "događaj",
+                example: "Die Firma plant ein großes Event für die Mitarbeiter. (Firma planira veliki događaj za zaposlene.)"
+            },
+            "Update": {
+                serbian: "ažuriranje, nove informacije",
+                example: "Ich brauche ein Update zu dem Projekt. (Treba mi najnovije stanje projekta.)"
+            },
+            "Follower": {
+                serbian: "pratilac (na društvenim mrežama)",
+                example: "Sie hat über eine Million Follower auf Instagram. (Ona ima preko milion pratilaca na Instagramu.)"
+            },
+            "Story": {
+                serbian: "priča (na Instagramu/Snapchatu)",
+                example: "Hast du seine neue Story gesehen? (Jesi li video njegovu novu priču?)"
+            },
+            "Like": {
+                serbian: "lajk, sviđanje",
+                example: "Das Bild hat schon über 1000 Likes bekommen. (Slika je već dobila preko 1000 lajkova.)"
+            },
+            "Meeting": {
+                serbian: "sastanak",
+                example: "Ich bin den ganzen Vormittag in Meetings. (Celog prepodneva sam na sastancima.)"
+            },
+            "Feedback": {
+                serbian: "povratna informacija",
+                example: "Dein Feedback war sehr hilfreich. (Tvoja povratna informacija je bila veoma korisna.)"
+            },
+            "Aftershave": {
+                serbian: "losion posle brijanja",
+                example: "Er benutzt ein Aftershave mit Sandelholzduft. (On koristi losion posle brijanja sa mirisom sandalovine.)"
+            },
+            "Rasierwasser": {
+                serbian: "vodica za brijanje",
+                example: "Mein Opa benutzt traditionelles Rasierwasser. (Moj deka koristi tradicionalnu vodicu za brijanje.)"
+            },
+            "Babysitten": {
+                serbian: "čuvanje dece (kao posao)",
+                example: "Sie verdient sich Geld durch Babysitten am Wochenende. (Ona zarađuje novac čuvanjem dece vikendom.)"
+            },
+            "Band": {
+                serbian: "bend",
+                example: "Meine Lieblingsband spielt am Samstag. (Moj omiljeni bend svira u subotu.)"
+            },
+            "Camping": {
+                serbian: "kampovanje",
+                example: "Wir fahren im Sommer zum Camping nach Italien. (Idemo letos na kampovanje u Italiju.)"
+            },
+            "checken": {
+                serbian: "proveriti (kolok.)",
+                example: "Kannst du mal die E-Mails checken? (Možeš li da proveriš mejlove?)"
+            },
+            "kontrollieren": {
+                serbian: "kontrolisati, proveriti (formalno)",
+                example: "Der Schaffner kontrolliert die Fahrkarten. (Kondekter kontroliše karte.)"
+            },
+            "Drink": {
+                serbian: "piće (obično alkoholno, koktel)",
+                example: "Lass uns nach der Arbeit einen Drink nehmen. (Hajde da popijemo piće posle posla.)"
+            },
+            "Getränk": {
+                serbian: "piće, napitak (generalno)",
+                example: "Wasser ist mein Lieblingsgetränk. (Voda je moje omiljeno piće.)"
+            },
+            "Lunch": {
+                serbian: "ručak (poslovni, brzi)",
+                example: "Wir treffen uns um 13 Uhr zum Lunch. (Nalazimo se u 13h na ručku.)"
+            },
+            "Mittagessen": {
+                serbian: "ručak (generalno)",
+                example: "Das Mittagessen bei Oma schmeckt am besten. (Ručak kod bake je najukusniji.)"
+            },
+            "Make-Up": {
+                serbian: "šminka (proizvod)",
+                example: "Sie trägt im Alltag nur wenig Make-Up. (Ona u svakodnevnom životu nosi malo šminke.)"
+            },
+            "Schminke": {
+                serbian: "šminka (generalno)",
+                example: "Entfernst du abends immer deine Schminke? (Uklanjaš li uvek uveče šminku?)"
+            },
+            "shoppen": {
+                serbian: "kupovina (iz zabave)",
+                example: "Am Samstag gehen wir in der Innenstadt shoppen. (U subotu idemo u centar u kupovinu.)"
+            },
+            "einkaufen": {
+                serbian: "kupovina (namirnica)",
+                example: "Ich muss noch schnell im Supermarkt einkaufen. (Moram još brzo da obavim kupovinu u supermarketu.)"
+            },
+            "testen": {
+                serbian: "testirati (tehnički)",
+                example: "Die neue Software wird gerade getestet. (Novi softver se upravo testira.)"
+            },
+            "ausprobieren": {
+                serbian: "isprobati",
+                example: "Ich möchte dieses neue Rezept ausprobieren. (Želim da isprobam ovaj novi recept.)"
+            },
+            "verbreitet": {
+                serbian: "rasprostranjen",
+                example: "Diese Meinung ist weit verbreitet. (Ovo mišljenje je široko rasprostranjeno.)"
+            },
+            "selbstverständlich": {
+                serbian: "podrazumeva se, naravno",
+                example: "Für ihn ist es selbstverständlich, anderen zu helfen. (Za njega se podrazumeva da pomaže drugima.)"
+            },
+            "ausgeschlossen": {
+                serbian: "isključen",
+                example: "Er fühlte sich von der Gruppe ausgeschlossen. (Osećao se isključeno iz grupe.)"
+            },
+            "Alternativen": {
+                serbian: "alternative",
+                example: "Wir brauchen gute Alternativen zu Plastik. (Potrebne su nam dobre alternative za plastiku.)"
+            },
+            "langfristig": {
+                serbian: "dugoročno",
+                example: "Wir benötigen eine langfristige Lösung. (Potrebno nam je dugoročno rešenje.)"
+            },
+            "ausgewogenen": {
+                serbian: "uravnotežen",
+                example: "Eine ausgewogene Ernährung ist wichtig für die Gesundheit. (Uravnotežena ishrana je važna za zdravlje.)"
+            },
+            "bereichern": {
+                serbian: "obogatiti",
+                example: "Reisen kann das Leben sehr bereichern. (Putovanja mogu veoma obogatiti život.)"
+            },
+            "Körpersprache": {
+                serbian: "govor tela",
+                example: "Seine Körpersprache zeigte, dass er nervös war. (Njegov govor tela je pokazivao da je nervozan.)"
+            },
+            "Mimik": {
+                serbian: "mimika",
+                example: "An seiner Mimik konnte ich seine Überraschung ablesen. (Na njegovoj mimici sam mogao pročitati iznenađenje.)"
+            },
+            "Gestik": {
+                serbian: "gestikulacija",
+                example: "Er benutzte eine lebhafte Gestik, um seine Geschichte zu erzählen. (Koristio je živu gestikulaciju da ispriča svoju priču.)"
+            },
+            "Körperhaltung": {
+                serbian: "držanje tela",
+                example: "Eine aufrechte Körperhaltung wirkt selbstbewusst. (Uspravno držanje tela deluje samopouzdano.)"
+            },
+            "Blickkontakt": {
+                serbian: "kontakt očima",
+                example: "Er vermied jeden Blickkontakt mit mir. (Izbegavao je svaki kontakt očima sa mnom.)"
+            },
+            "sympathisch": {
+                serbian: "simpatičan",
+                example: "Sie hat eine sehr sympathische Ausstrahlung. (Ona ima veoma simpatičnu harizmu.)"
+            },
+            "verschränkt": {
+                serbian: "prekršten",
+                example: "Er stand mit vor der Brust verschränkten Armen da. (Stajao je tu sa rukama prekrštenim na grudima.)"
+            },
+            "unbewusst": {
+                serbian: "nesvesno",
+                example: "Viele unserer Handlungen geschehen unbewusst. (Mnoge naše radnje se dešavaju nesvesno.)"
+            },
+            // "wahrnehmen" ist bereits oben definiert
+            "Vorstellungsgesprächen": {
+                serbian: "razgovori za posao",
+                example: "Gute Vorbereitung ist bei Vorstellungsgesprächen entscheidend. (Dobra priprema je odlučujuća kod razgovora za posao.)"
+            },
+            "vertrauenswürdig": {
+                serbian: "pouzdan, vredan poverenja",
+                example: "Ein fester Händedruck soll vertrauenswürdig wirken. (Čvrst stisak ruke treba da deluje pouzdano.)"
+            },
+            "Auftreten": {
+                serbian: "nastup",
+                example: "Ihr sicheres Auftreten hat alle beeindruckt. (Njen siguran nastup je sve impresionirao.)"
+            },
+            "gestikulieren": {
+                serbian: "gestikulirati",
+                example: "In Italien gestikulieren die Menschen beim Sprechen viel. (U Italiji ljudi mnogo gestikuliraju dok govore.)"
+            },
+            "unhöflich": {
+                serbian: "neuljudan",
+                example: "Es gilt als unhöflich, jemanden zu unterbrechen. (Smatra se neuljudnim prekidati nekoga.)"
+            },
+            "sensibel": {
+                serbian: "osetljiv",
+                example: "Man muss sensibel für kulturelle Unterschiede sein. (Mora se biti osetljiv na kulturološke razlike.)"
+            },
+            "bewusster": {
+                serbian: "svesniji",
+                example: "Wir sollten uns unserer Verantwortung bewusster werden. (Trebalo bi da postanemo svesniji svoje odgovornosti.)"
+            },
+            "die Stirn runzeln": {
+                serbian: "namrštiti čelo",
+                example: "Er runzelte die Stirn, als er nachdachte. (Namrštio je čelo dok je razmišljao.)"
+            },
+            "die Nase rümpfen": {
+                serbian: "naborati nos (gađenje)",
+                example: "Sie rümpfte die Nase über den schlechten Geruch. (Naborala je nos zbog lošeg mirisa.)"
+            },
+            "mit den Schultern zucken": {
+                serbian: "slegnuti ramenima",
+                example: "Auf meine Frage zuckte er nur mit den Schultern. (Na moje pitanje, on je samo slegnuo ramenima.)"
+            },
+            "die Augenbrauen hochziehen": {
+                serbian: "podići obrve (iznenađenje)",
+                example: "Er zog die Augenbrauen hoch, als er mich sah. (Podigao je obrve kada me je video.)"
+            },
+            "mit den Augen rollen": {
+                serbian: "prevrtati očima",
+                example: "Meine Tochter rollt mit den Augen, wenn ich ihr etwas verbiete. (Moja ćerka prevrće očima kada joj nešto zabranim.)"
+            },
+            "mit den Augen zwinkern": {
+                serbian: "namignuti",
+                example: "Er zwinkerte mir verschwörerisch zu. (Namignuo mi je zaverenički.)"
+            },
+            "die Lippen schürzen": {
+                serbian: "napućiti usne",
+                example: "Sie schürzte die Lippen, weil sie beleidigt war. (Napućila je usne jer je bila uvređena.)"
+            },
+            "die Zähne fletschen": {
+                serbian: "iskeziti zube (agresivno)",
+                example: "Der Hund fletschte die Zähne und knurrte. (Pas je iskezio zube i zarežao.)"
+            },
+            "eine Grimasse schneiden": {
+                serbian: "praviti grimase",
+                example: "Die Kinder schnitten Grimassen hinter dem Rücken des Lehrers. (Deca su pravila grimase iza leđa nastavnika.)"
+            },
+            "den Kopf schütteln": {
+                serbian: "odmahnuti glavom (ne)",
+                example: "Er schüttelte den Kopf und sagte 'Nein'. (Odmahnuo je glavom i rekao 'Ne'.)"
+            },
+            "nicken": {
+                serbian: "klimnuti glavom (da)",
+                example: "Sie nickte zustimmend. (Klimnula je glavom u znak slaganja.)"
+            },
+            "die Hand zur Faust ballen": {
+                serbian: "stisnuti ruku u pesnicu",
+                example: "Aus Wut ballte er die Hände zu Fäusten. (Od besa je stisnuo ruke u pesnice.)"
+            },
+            "die Beine übereinanderschlagen": {
+                serbian: "prekrstiti noge",
+                example: "Sie saß da und hatte elegant die Beine übereinanderschlagen. (Sedela je elegantno prekrštenih nogu.)"
+            }
+        };
+    </script>
+
+    <!-- Sidebar / Navigation -->
+    <div id="sidebar" class="fixed z-50 inset-y-0 left-0 w-64 bg-white shadow-lg p-6 overflow-y-auto md:translate-x-0">
+        <h1 class="text-2xl font-bold text-gray-800 mb-6">G3 Assistent</h1>
+        <nav>
+            <ul>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l0">Syllabus</a></li>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l1">Lektion 1: Die Macht der Worte</a></li>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l2">Lektion 2: Rund ums Sprechen</a></li>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l3">Lektion 3: Die Grenzen meiner Sprache</a></li>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l4">Lektion 4: Sprachliche Varietäten</a></li>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l5">Lektion 5: Jugendsprache</a></li>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l6">Lektion 6: Denglisch</a></li>
+                <li><a href="#" class="nav-link block py-2 px-4 rounded hover:bg-gray-200" data-lesson="l7">Lektion 7: Körpersprache</a></li>
+            </ul>
+        </nav>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="md:ml-64 transition-all duration-300">
+        <!-- Header Bar for Mobile -->
+        <header class="sticky top-0 bg-white shadow-md p-4 md:hidden flex justify-between items-center z-40">
+            <h1 class="text-xl font-bold text-gray-800">G3 Assistent</h1>
+            <div>
+                <button id="word-list-btn-mobile" class="mr-2 text-gray-600 hover:text-blue-600">
+                    <i class="fas fa-list"></i>
+                </button>
+                <button id="menu-btn" class="text-gray-600 hover:text-blue-600">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Floating Tools Button (Desktop) -->
+        <div class="hidden md:block fixed top-6 right-6 z-50">
+            <button id="word-list-btn" class="bg-blue-600 text-white py-2 px-4 rounded-lg shadow-lg hover:bg-blue-700 transition duration-200">
+                <i class="fas fa-list mr-2"></i>Moja lista reči
+            </button>
+        </div>
+
+        <!-- Content Area -->
+        <main class="p-6 md:p-10">
+
+            <!-- Lektion 0: Syllabus (Seite 2-3) -->
+            <div id="l0" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Syllabus</h2>
+                <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <h3 class="text-xl font-semibold mb-4">6. 11. 2025: DIE MACHT DER WORTE</h3>
+                    <ul class="list-disc list-inside mb-4">
+                        <li>Sprachkritisches Bewusstsein entwickeln</li>
+                        <li>Überzeugungs- und Manipulationsstrategien identifizieren</li>
+                        <li>Relevanten B2-Wortschatz aktiv anwenden</li>
+                        <li>Berufliche und gesellschaftliche Relevanz von Sprachkompetenz erkennen</li>
+                    </ul>
+
+                    <h3 class="text-xl font-semibold mb-4">13. 11. 2025: RUND UMS SPRECHEN</h3>
+                    <ul class="list-disc list-inside mb-4">
+                        <li>8-10 Redewendungen rund ums Sprechen verstehen und anwenden</li>
+                        <li>Zwischen verschiedenen Sprechakten differenzieren</li>
+                        <li>Nuancen in der Bedeutung ähnlicher Verben erkennen</li>
+                        <li>Gespräche präziser und variantenreicher führen</li>
+                    </ul>
+                    
+                    <h3 class="text-xl font-semibold mb-4">27. 11. 2025: DIE GRENZEN MEINER SPRACHE</h3>
+                    <ul class="list-disc list-inside mb-4">
+                        <li>Die Sapir-Whorf-Hypothese in eigenen Worten erläutern</li>
+                        <li>Über ihre eigene Mehrsprachigkeit reflektieren</li>
+                        <li>Eine strukturierte Zusammenfassung schreiben (150-200 Wörter)</li>
+                        <li>Wichtigen B2-Wortschatz zu Denken, Verstehen und Weltanschauung verwenden</li>
+                    </ul>
+
+                    <h3 class="text-xl font-semibold mb-4">11. 12. 2025: SPRACHLICHE VARIETÄTEN</h3>
+                    <ul class="list-disc list-inside mb-4">
+                        <li>Begriff "Varietät" definieren; verschiedene Arten unterscheiden (Dialekte, Soziolekte, Register)</li>
+                        <li>Die Unterschiede zwischen Standardsprache, Umgangssprache und Dialekt erklären</li>
+                        <li>Mindestens 3 deutsche Dialekte benennen und ihre Merkmale beschreiben</li>
+                        <li>Die soziolinguistische Bedeutung verschiedener Sprachvarietäten verstehen</li>
+                    </ul>
+
+                    <h3 class="text-xl font-semibold mb-4">18.12.2025: JUGENDSPRACHE</h3>
+                    <ul class="list-disc list-inside mb-4">
+                        <li>Merkmale von Jugendsprache benennen</li>
+                        <li>Mindestens 15-20 aktuelle jugendsprachliche Ausdrücke verstehen</li>
+                        <li>Die soziale Funktion von Jugendsprache erklären (Abgrenzung, Identität, Kreativität)</li>
+                        <li>Über Generationsunterschiede in der Sprache diskutieren</li>
+                        <li>Die eigene Jugendsprache (in der Muttersprache) mit deutscher Jugendsprache vergleichen</li>
+                    </ul>
+
+                    <h3 class="text-xl font-semibold mb-4">25. 12. 2025: DENGLISCH</h3>
+                    <ul class="list-disc list-inside mb-4">
+                        <li>Den Begriff "Anglizismus" definieren und zwischen verschiedenen Arten unterscheiden</li>
+                        <li>Gründe für Anglizismen erklären (Globalisierung, Technologie, Prestige)</li>
+                        <li>Die Debatte Pro/Contra Anglizismen verstehen</li>
+                        <li>Historischen Kontext kennen: Sprachkontakt ist normal (Lateinisch, Französisch, jetzt Englisch)</li>
+                    </ul>
+
+                    <h3 class="text-xl font-semibold mb-4">15. 1. 2026: KÖRPERSPRACHE: GESTIK & MIMIK</h3>
+                    <ul class="list-disc list-inside mb-4">
+                        <li>Die Bedeutung nonverbaler Kommunikation erklären</li>
+                        <li>Mindestens 10 deutsche Gesten und ihre Bedeutung kennen</li>
+                        <li>Interkulturelle Unterschiede in der Körpersprache erkennen</li>
+                        <li>Die Rolle von Körpersprache in verschiedenen Kontexten verstehen</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Lektion 1: Die Macht der Worte (Seite 4-5) -->
+            <div id="l1" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Lektion 1: Die Macht der Worte</h2>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <p class="mb-2">Welches Wort hat Sie einmal verletzt?</p>
+                    <p class="mb-4">Welches Wort hat Sie einmal inspiriert?</p>
+                    <textarea class="w-full p-2 border rounded-lg" rows="3" placeholder="Schreiben Sie hier..."></textarea>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Gesellschaft für Deutsche Sprache: "Ampel-Aus" ist "Wort des Jahres"</h3>
+                    <p class="text-gray-700 leading-relaxed">
+                        Das Wort „Ampel-Aus" ist das Wort des Jahres 2024. Die Gesellschaft für deutsche Sprache in Wiesbaden hat dieses Wort <span class="vocab" data-word="gekürt">gekürt</span>. Es <span class="vocab" data-word="bezieht sich darauf">bezieht sich darauf</span>, dass die Regierungskoalition aus SPD, Grünen und FDP <span class="vocab" data-word="zusammengebrochen">zusammengebrochen</span> ist. Sie <span class="vocab" data-word="begründeten">begründeten</span> die Wahl damit, dass dies ein großes und überraschendes Ereignis war. Viele sagen, dass es sogar wichtiger war als die Nachricht über die Präsidentenwahl in den USA.
+                        <br><br>
+                        Der zweite Platz beim Wort des Jahres ist „<span class="vocab" data-word="Klimaschönfärberei">Klimaschönfärberei</span>". Dieses Wort beschreibt, wenn Firmen oder Organisationen so tun, als würden sie viel für den Klimaschutz machen - in Wirklichkeit aber weniger tun.
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Unwort des Jahres gekürt: Biodeutsch</h3>
+                    <p class="text-gray-700 leading-relaxed">
+                        Das Unwort des Jahres soll auf Wörter <span class="vocab" data-word="aufmerksam machen">aufmerksam machen</span>, die Menschen verletzen oder diskriminieren. In diesem Jahr hat die Jury das Wort „biodeutsch" ausgewählt. Dieses Wort wird benutzt, um Menschen <span class="vocab" data-word="abzuwerten">abzuwerten</span>, und es zeigt <span class="vocab" data-word="Alltagsrassismus">Alltagsrassismus</span>. Die Jury in Marburg erklärte, dass „biodeutsch" vor allem in den sozialen Medien in einem rassistischen und nationalistischen Sinn verwendet wird. Mit dem Wort wird eine <span class="vocab" data-word="Trennung">Trennung</span> gemacht: in <span class="vocab" data-word="angeblich">angeblich</span> „echte" Deutsche und Deutsche zweiter Klasse. Das ist eine Form von <span class="vocab" data-word="Alltagsrassismus">Alltagsrassismus</span>.
+                        <br><br>
+                        Ursprünglich wurde der Ausdruck <span class="vocab" data-word="scherzhaft">scherzhaft</span> benutzt und sollte auf das Bio-Siegel hinweisen, das für „natürlich" oder „besser" steht. Aber seit einigen Jahren wird der Begriff ernst gemeint verwendet - und das macht ihn problematisch.
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">"Das crazy" ist das Jugendwort des Jahres 2025</h3>
+                    <p class="text-gray-700 leading-relaxed">
+                        Der Langenscheidt Verlag hat das Jugendwort des Jahres 2025 gewählt. Das Gewinnerwort ist „das crazy". Es war nur wenig beliebter als die Wörter „checkst du" und „goonen". Die Bekanntgabe fand auf der Frankfurter Buchmesse statt.
+                        <br><br>
+                        „Das crazy" wird benutzt, wenn man nicht genau weiß, was man sagen soll, oder wenn man keine lange Antwort geben möchte. Es kann ähnlich wie „okay" verwendet werden. Viele Jugendliche benutzen es, um höflich oder neutral zu reagieren. Etwa 35,7 Prozent der Jugendlichen haben für dieses Wort gestimmt. „Goonen" bekam 35,5 Prozent und war damit fast genauso beliebt. Die meisten Stimmen kamen von Jugendlichen zwischen 11 und 20 Jahren.
+                        <br><br>
+                        Ein Sprecher von Langenscheidt sagte, dass die Wahl zeigt, wie stark die englische Sprache die Jugendsprache <span class="vocab" data-word="beeinflusst">beeinflusst</span>. Außerdem sei es typisch für Jugendliche, Wörter kurz und einfach zu machen. Deshalb passe „das crazy" gut zur Sprache und zum <span class="vocab" data-word="Zeitgeist">Zeitgeist</span> der jungen Leute.
+                    </p>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Was die Top-3 Jugendwörter bedeuten</h3>
+                    <p class="text-gray-700 leading-relaxed mb-4">
+                        <strong>"Checkst du"</strong> - Erklärung des Verlags: "Wird genutzt, um sicherzugehen, dass das <span class="vocab" data-word="Gegenüber">Gegenüber</span> wirklich versteht, worum es gerade geht. Diese neue Variante des 'Verstehst du?' steht meist am Ende eines Satzes, um nachzufragen, ob der oder die andere überhaupt zugehört hat."
+                    </p>
+                    <p class="text-gray-700 leading-relaxed mb-4">
+                        <strong>"Das crazy"</strong> - Erklärung des Verlags: "Dieser Ausdruck wird als Allzweckwaffe der <span class="vocab" data-word="Sprachlosigkeit">Sprachlosigkeit</span> genutzt. Er wird immer dann verwendet, wenn jemand nicht weiß, was er sagen soll, keine Lust hat zu antworten oder einfach nur höflich bleiben will, um das Gespräch am Laufen zu halten. Er ist somit vergleichbar mit einem 'Aha, cool' oder 'Okay'."
+                    </p>
+                    <p class="text-gray-700 leading-relaxed">
+                        <strong>"Goonen"</strong> - Erklärung des Verlags: "Ursprünglich wurde es benutzt, wenn jemand nicht nur kurz, sondern sehr lange mit <span class="vocab" data-word="Selbstbefriedigung">Selbstbefriedigung</span> beschäftigt war. Dabei ging es auch um die Idee, dass man immer wieder nach diesem Glücksgefühl sucht, also nach Dopamin. Heute wird „goonen" aber oft allgemein verwendet. Viele Jugendliche nutzen das Wort, ohne genau an die <span class="vocab" data-word="ursprüngliche">ursprüngliche</span> Bedeutung zu denken. Es wird also manchmal einfach als Synonym für <span class="vocab" data-word="Selbstbefriedigung">Selbstbefriedigung</span> gebraucht."
+                    </p>
+                </div>
+            </div>
+
+            <!-- Lektion 2: Rund ums Sprechen (Seite 6-8) -->
+            <div id="l2" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Lektion 2: Rund ums Sprechen</h2>
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <p class="mb-4">Die Politiker haben über das Ende der Ampel-Koalition gesprochen.</p>
+                    <h3 class="text-xl font-semibold mb-4">Ordnen Sie die Verben der passenden Kategorie zu.</h3>
+                    <p class="text-sm text-gray-600 mb-4">Drei Verben bleiben übrig: Finden Sie einen Oberbegriff für sie.</p>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <!-- Helper-Array für die Optionen -->
+                        <script>
+                            const sortOptions = [
+                                { value: "neutral", text: "neutral" },
+                                { value: "laut", text: "laut" },
+                                { value: "leise", text: "leise" },
+                                { value: "viel", text: "viel" },
+                                { value: "meinung", text: "Meinungsaustausch" },
+                                { value: "sprechakt", text: "Sprechakt" },
+                                { value: "störung", text: "Sprachstörung" }
+                            ];
+                            
+                            const sortWords = [
+                                "sagen", "überzeugen", "kreischen", "diskutieren", "jammern",
+                                "murmeln", "schwatzen", "sprechen", "meckern", "behaupten", "jubeln",
+                                "reden", "stottern", "faseln", "bitten", "versprechen", "flüstern", "zugeben",
+                                "debattieren", "donnern", "mitteilen", "tuscheln", "schimpfen",
+                                "vorwerfen", "lispeln", "berichten", "brüllen", "plaudern", "nörgeln",
+                                "schreien", "sich streiten", "labern", "wispern", "quatschen",
+                                "argumentieren", "leugnen"
+                            ];
+
+                            // Funktion zum Erstellen der Select-Boxen
+                            function createSortItem(word) {
+                                let label = word;
+                                if (vocabulary[word]) {
+                                    label = `<span class="vocab" data-word="${word}">${word}</span>`;
+                                }
+                                
+                                let optionsHtml = '<option value="">Wählen...</option>';
+                                sortOptions.forEach(opt => {
+                                    optionsHtml += `<option value="${opt.value}">${opt.text}</option>`;
+                                });
+
+                                document.write(`
+                                    <div class="word-sort-item">
+                                        <label for="sort-${word.replace(' ', '-')}" class="font-medium">${label}</label>
+                                        <select id="sort-${word.replace(' ', '-')}" class="w-full p-2 border rounded-lg mt-1">
+                                            ${optionsHtml}
+                                        </select>
+                                    </div>
+                                `);
+                            }
+                            
+                            sortWords.forEach(word => createSortItem(word));
+                        </script>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkSortExercise()">Proveri</button>
+                    <div id="sort-feedback" class="mt-4"></div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Redewendungen rund ums Sprechen</h3>
+                    <p class="mb-4">Ergänzen Sie das passende Wort für jede Gruppe von Redewendungen.</p>
+                    
+                    <div class="mb-4">
+                        <input type="text" id="redewendung1" class="p-2 border rounded-lg w-32" placeholder="Wort">
+                        <ul class="list-disc list-inside ml-4 mt-2">
+                            <li>Klartext __ = direkt und offen sprechen</li>
+                            <li>jemandem ins Gewissen __ = jemanden ermahnen</li>
+                            <li>um den heißen Brei __ = nicht zur Sache kommen</li>
+                            <li>Tacheles __ = die Wahrheit sagen (Jiddisch)</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <input type="text" id="redewendung2" class="p-2 border rounded-lg w-32" placeholder="Wort">
+                        <ul class="list-disc list-inside ml-4 mt-2">
+                            <li>Bände __ = sehr aussagekräftig sein</li>
+                            <li>für sich __ = selbsterklärend sein</li>
+                            <li>die gleiche Sprache __ = sich gut verstehen</li>
+                            <li>gut auf jemanden zu __ sein = jemanden mögen</li>
+                        </ul>
+                    </div>
+
+                    <div class="mb-4">
+                        <input type="text" id="redewendung3" class="p-2 border rounded-lg w-32" placeholder="Wort">
+                        <ul class="list-disc list-inside ml-4 mt-2">
+                            <li>jemandem auf den __ schauen = genau zuhören</li>
+                            <li>nicht auf den __ gefallen sein = schlagfertig sein</li>
+                            <li>jemandem nach dem __ reden = schmeicheln</li>
+                            <li>den __ aufmachen = seine Meinung sagen</li>
+                            <li>kein Blatt vor den __ nehmen = ehrlich/direkt sein</li>
+                        </ul>
+                    </div>
+
+                    <div class="mb-4">
+                        <input type="text" id="redewendung4" class="p-2 border rounded-lg w-32" placeholder="Wort">
+                        <ul class="list-disc list-inside ml-4 mt-2">
+                            <li>das letzte __ haben = die finale Entscheidung treffen</li>
+                            <li>kein __ darüber verlieren = nicht erwähnen</li>
+                            <li>__ halten = Versprechen einhalten</li>
+                            <li>jemandem das __ geben = jemanden sprechen lassen</li>
+                        </ul>
+                    </div>
+
+                    <button class="mt-4 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkRedewendung1()">Proveri</button>
+                    <div id="redewendung1-feedback" class="mt-4"></div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                     <h3 class="text-xl font-semibold mb-4">Ergänzen Sie die passende Redewendung in die Sätze.</h3>
+                     
+                     <div class="space-y-4">
+                        <div>
+                            <label for="satz1" class="block mb-1">1. Hör zu, ich rede <input type="text" id="satz1" class="p-1 border rounded-md"> mit dir: Deine Arbeit war in letzter Zeit nicht gut genug!</label>
+                        </div>
+                        <div>
+                            <label for="satz2" class="block mb-1">2. Wir können diskutieren, aber am Ende hat der Chef <input type="text" id="satz2" class="p-1 border rounded-md">.</label>
+                        </div>
+                        <div>
+                            <label for="satz3" class="block mb-1">3. Ich nehme <input type="text" id="satz3" class="p-1 border rounded-md">: Dein Verhalten war respektlos!</label>
+                        </div>
+                        <div>
+                            <label for="satz4" class="block mb-1">4. Du musst nichts sagen - dein Gesichtsausdruck <input type="text" id="satz4" class="p-1 border rounded-md">!</label>
+                        </div>
+                        <div>
+                            <label for="satz5" class="block mb-1">5. Ich muss dir mal <input type="text" id="satz5" class="p-1 border rounded-md">: Du kannst deine Freunde nicht immer wieder enttäuschen!</label>
+                        </div>
+                        <div>
+                            <label for="satz6" class="block mb-1">6. Vorsicht, der Chef ist heute nicht <input type="text" id="satz6" class="p-1 border rounded-md">: Du kommst schon wieder zu spät!</label>
+                        </div>
+                        <div>
+                            <label for="satz7" class="block mb-1">7. Ich <input type="text" id="satz7" class="p-1 border rounded-md"> jetzt Frau Müller. Bitte, Sie haben fünf Minuten.</label>
+                        </div>
+                        <div>
+                            <label for="satz8" class="block mb-1">8. Mit meiner newen Kollegin arbeite ich super zusammen, wir <input type="text" id="satz8" class="p-1 border rounded-md">!</label>
+                        </div>
+                        <div>
+                            <label for="satz9" class="block mb-1">9. Die Studierenden <input type="text" id="satz9" class="p-1 border rounded-md"> dem Professor, die Vorlesung war so spannend!</label>
+                        </div>
+                        <div>
+                            <label for="satz10" class="block mb-1">10. Jetzt red nicht <input type="text" id="satz10" class="p-1 border rounded-md">, sag es einfach! Hast du die Prüfung bestanden oder nicht?</label>
+                        </div>
+                        <div>
+                            <label for="satz11" class="block mb-1">11. Wenn dir etwas nicht passt, musst du <input type="text" id="satz11" class="p-1 border rounded-md">. Still sein hilft nicht.</label>
+                        </div>
+                        <div>
+                            <label for="satz12" class="block mb-1">12. <input type="text" id="satz12" class="p-1 border rounded-md"> ist sie nicht - die hat immer einen klugen Spruch parat!</label>
+                        </div>
+                        <div>
+                            <label for="satz13" class="block mb-1">13. Über sein früheres Leben <input type="text" id="satz13" class="p-1 border rounded-md"> er. Das scheint ein Tabuthema zu sein.</label>
+                        </div>
+                        <div>
+                            <label for="satz14" class="block mb-1">14. Lass uns mal <input type="text" id="satz14" class="p-1 border rounded-md">: Dieses Projekt wird scheitern, wenn wir nicht mehr Budget bekommen.</label>
+                        </div>
+                        <div>
+                            <label for="satz15" class="block mb-1">15. Ich habe dir versprochen, dass ich komme, und ich <input type="text" id="satz15" class="p-1 border rounded-md">!</label>
+                        </div>
+                        <div>
+                            <label for="satz16" class="block mb-1">16. Er redet dem Chef nur <input type="text" id="satz16" class="p-1 border rounded-md">, um befördert zu werden. Das ist so durchsichtig!</label>
+                        </div>
+                     </div>
+                     <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkRedewendung2()">Proveri</button>
+                     <div id="redewendung2-feedback" class="mt-4"></div>
+                </div>
+
+            </div>
+
+            <!-- Lektion 3: Die Grenzen meiner Sprache (Seite 9-10) -->
+            <div id="l3" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Lektion 3: Die Grenzen meiner Sprache</h2>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <blockquote class="border-l-4 border-blue-500 pl-4 italic text-xl text-gray-700 mb-6">
+                        “Die Grenzen meiner Sprache bedeuten die Grenzen meiner Welt.”
+                    </blockquote>
+                    <p class="font-medium">Frage zur Reflexion:</p>
+                    <p>Wenn ich ein Wort nicht kenne, kann ich dann das Konzept denken?</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6" id="lektion3-text1">
+                    <h3 class="text-xl font-semibold mb-4">Spricht jeder seine eigene Welt?</h3>
+                    <p class="text-gray-700 leading-relaxed">
+                        Seit Jahren debattieren Wissenschaftlerinnen und Wissenschaftler über die Frage, ob unsere <span class="vocab" data-word="Muttersprache">Muttersprache</span> <span class="vocab" data-word="beeinflusst">beeinflusst</span>, wie wir die Welt <span class="vocab" data-word="wahrnehmen">wahrnehmen</span>. Die sogenannte Sapir-Whorf-Hypothese <span class="vocab" data-word="behauptet">behauptet</span>, dass die Sprache, die wir sprechen, unser Denken <span class="vocab" data-word="prägt">prägt</span>. Ein Forschungsteam der Humboldt-Universität Berlin hat diese These nun aufgrund der Farbenwahrnehmung untersucht.
+                        <br><br>
+                        Die Studie verglich 120 <span class="vocab" data-word="Versuchspersonen">Versuchspersonen</span> aus drei Sprachgruppen: Deutsche, Russen und Engländer. Der Grund für diese Auswahl liegt in einem interessanten sprachlichen Unterschied: Während Deutsche und Engländer nur ein Wort für die Farbe Blau haben, <span class="vocab" data-word="unterscheidet">unterscheidet</span> das Russische zwischen „sinij" (Dunkelblau) und „goluboj" (Hellblau). Diese beiden Wörter sind für russische Sprecher so unterschiedlich wie „Blau" und „Grün" für Deutsche.
+                        <br><br>
+                        Die Probanden mussten in einem Computer-Test verschiedene Blautöne so schnell wie möglich kategorisieren. Das überraschende Ergebnis: Die russischen Teilnehmer erkannten den Unterschied zwischen Hell- und Dunkelblau viel schneller als die deutschen und englischen <span class="vocab" data-word="Versuchspersonen">Versuchspersonen</span>. Dieser Unterschied blieb auch dann bestehen, wenn die russischen Sprecher während des Tests eine zweite Aufgabe gleichzeitig erledigen mussten, was beweist, dass die schnellere <span class="vocab" data-word="wahrnehmen">Wahrnehmung</span> nicht bewusst kontrolliert wird.
+                        <br><br>
+                        Die Forscherin Dr. Marina Weber erklärt die Ergebnisse: „Die sprachliche Kategorisierung von Farben <span class="vocab" data-word="beeinflusst">beeinflusst</span> die visuelle <span class="vocab" data-word="wahrnehmen">Wahrnehmung</span>. Wenn eine Sprache zwischen zwei Farbtönen <span class="vocab" data-word="unterscheidet">unterscheidet</span>, <span class="vocab" data-word="wahrnehmen">nehmen</span> die Sprecher diesen Unterschied automatisch schneller <span class="vocab" data-word="wahrnehmen">wahr</span>." Dies bestätige die schwache Version der Sapir-Whorf-Hypothese: Sprache determiniert unser Denken nicht vollständig, aber sie macht bestimmte Denkweisen wahrscheinlicher und schneller verfügbar.
+                        <br><br>
+                        Die Studie wirft newe Fragen auf: Verändert sich unsere <span class="vocab" data-word="wahrnehmen">Wahrnehmung</span>, wenn wir eine <span class="vocab" data-word="Fremdsprache">Fremdsprache</span> lernen? Und welche anderen Bereiche unseres Denkens werden möglicherweise von der Sprache geformt? Die Beantwortung dieser Fragen bleibt Aufgabe zukünftiger Forschung.
+                    </p>
+                </div>
+
+                <!-- Text-Hilfe Knöpfe -->
+                <div class="flex space-x-4 mb-6">
+                    <button class="bg-gray-200 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-300" onclick="showHelpModal('simplify', 'lektion3-text1')">
+                        Pojednostavi tekst
+                    </button>
+                    <button class="bg-gray-200 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-300" onclick="showHelpModal('summary', 'lektion3-text1')">
+                        Pomoć za rezime
+                    </button>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Beantworten Sie die folgenden Fragen zum Text.</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="q3-1" class="block font-medium mb-1">Was war das Thema dieser Studie?</label>
+                            <textarea id="q3-1" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q3-2" class="block font-medium mb-1">Was war das zentrale Ergebnis der Studie?</label>
+                            <textarea id="q3-2" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q3-3" class="block font-medium mb-1">Welche wissenschaftliche Hypothese wird durch die Studie unterstützt?</label>
+                            <textarea id="q3-3" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q3-4" class="block font-medium mb-1">Warum mussten die russischen Probanden während des Tests eine zweite Aufgabe erledigen?</label>
+                            <textarea id="q3-4" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q3-5" class="block font-medium mb-1">Welche Fragen bleiben noch offen?</label>
+                            <textarea id="q3-5" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkL3Questions()">Proveri odgovore</button>
+                </div>
+
+            </div>
+
+            <!-- Lektion 4: Sprachliche Varietäten (Seite 11-16) -->
+            <div id="l4" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Lektion 4: Sprachliche Varietäten</h2>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <blockquote class="border-l-4 border-gray-400 pl-4 italic text-lg text-gray-700">
+                        Ein Badener, ein Schwabe und ein Berliner sitzen zusammen. Der Badener wendet sich an den Berliner: „Sind Sie z' Friburg gsi?" Der Berliner kann mit dem letzten Wort nichts anfangen und fragt zurück: „Gsi?" Da greift der Schwabe hilfreich ein: „Er moint gweä."
+                    </blockquote>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Ergänzen Sie die sprachlichen Varietäten.</h3>
+                    <p class="mb-4">Dialekt/Mundart - Amtssprache - Umgangssprache - Jugendsprache - Muttersprache - Fremdsprache - Schriftsprache/Hochsprache - Zeichensprache/Gebärdensprache - Fachsprache - Körpersprache</p>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="var1" class="block mb-1">1. Fachausdrücke und spezielle Formulierungen, die in einem bestimmten Fach verwendet werden und für Laien schwer zu verstehen sind:</label>
+                            <input type="text" id="var1" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var2" class="block mb-1">2. Die geschriebene Form der Sprache, die einer bestimmten Norm entspricht und die man in der Schule lernt:</label>
+                            <input type="text" id="var2" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var3" class="block mb-1">3. Die Sprache, die man als Kind von den Eltern lernt bzw. erwirbt:</label>
+                            <input type="text" id="var3" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var4a" class="block mb-1">4. die Variante einer Sprache, aus der man die geographische Herkunft des Sprechers erkennen kann:</label>
+                            <input type="text" id="var4a" class_name="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var4b" class="block mb-1">4. Die Sprache, die man z. B. zu Hause und im Umgang mit Freunden benutzt:</label>
+                            <input type="text" id="var4b" class_name="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var5" class="block mb-1">5. Die Sprache von staatlichen Behörden/öffentlichen Stellen:</label>
+                            <input type="text" id="var5" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var6" class="block mb-1">6. Die Haltung und die Bewegungen des Körpers, Mimik und Gestik, die etwas über die Stimmung des Menschen mitteilen:</label>
+                            <input type="text" id="var6" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var7" class="block mb-1">7. Die Art, sich zu verständigen, bei der festgelegte Bewegungen mit den Fingern und Händen Buchstaben oder Worte bedeuten:</label>
+                            <input type="text" id="var7" class="w-full p-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label for="var8" class="block mb-1">8. Die Variante der Sprache, die Jugendliche miteinander sprechen:</label>
+                            <input type="text" id="var8" class="w-full p-2 border rounded-lg">
+                        </div>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkVarietaten()">Proveri</button>
+                    <div id="varietaten-feedback" class="mt-4"></div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Umgangssprache vs. Standardsprache</h3>
+                    <p class="mb-4 text-gray-700 leading-relaxed italic">
+                        In dieser Geschichte geht es um einen Kerl, der von der Polizei gesucht wird. Er ist aus dem Gefängnis <span class="vocab" data-word="abgehauen">abgehauen</span>. Überall hängen Fahndungsfotos <span class="vocab" data-word="rumhängen">rum</span>. Er will sein Glück auf die Probe stellen und geht in eine <span class="vocab" data-word="Kneipe">Kneipe</span>. In der <span class="vocab" data-word="Kneipe">Kneipe</span> werden die Ausweise von der Polizei <span class="vocab" data-word="gecheckt">gecheckt</span>, aber der Mann hat <span class="vocab" data-word="Dusel">Dusel</span> und wird nicht <span class="vocab" data-word="erwischt">erwischt</span>. Danach geht er ins Museum und dort ist er der tausendste Besucher. Der Museumsleiter kommt mit einem Mikrofon und der Mann sagt seinen Namen. Die <span class="vocab" data-word="Bullen">Bullen</span> hören seinen Namen und <span class="vocab" data-word="raffen">raffen</span> gleich, wer er ist. Sie <span class="vocab" data-word="schnappen">schnappen</span> ihn sofort.
+                    </p>
+                    <p class="font-medium mb-4">Welche Begriffe stören Sie? Wie lauten sie in der Standardsprache? Schreiben Sie um.</p>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="font-semibold text-center mb-2">Umgangssprache</h4>
+                            <ul class="list-disc list-inside">
+                                <li>Kerl</li>
+                                <li>abgehauen</li>
+                                <li>rumhängen</li>
+                                <li>Kneipe</li>
+                                <li>gecheckt</li>
+                                <li>Dusel haben</li>
+                                <li>erwischt</li>
+                                <li>Bullen</li>
+                                <li>raffen</li>
+                                <li>schnappen</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-center mb-2">Standardsprache</h4>
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="Mann">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="geflohen">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="aushängen">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="Gasthaus/Lokal">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="kontrolliert">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="Glück haben">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="gefasst">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="Polizisten">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="verstehen">
+                            <input type="text" class="w-full p-1 border rounded mb-2" placeholder="festnehmen">
+                        </div>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700">Proveri</button>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Wie lauten diese Ausdrücke in der Standardsprache? Verbinden Sie.</h3>
+                    <div class="space-y-4">
+                        <script>
+                            const matchOptionsL4 = [
+                                { value: "A", text: "sich stark motivieren müssen, etwas zu tun" },
+                                { value: "B", text: "Oh mein Gott!" },
+                                { value: "C", text: "Das ist mir egal." },
+                                { value: "D", text: "Toll! Großartig!" },
+                                { value: "E", text: "Ich verstehe das nicht." },
+                                { value: "F", text: "Lust auf etwas haben" },
+                                { value: "G", text: "Ein Ort, der entlegen und schwer erreichbar ist" },
+                                { value: "H", text: "verrückt sein" },
+                                { value: "I", text: "leicht verrückt sein" }, // "I" gibt es nicht im PDF, aber J wird 2x benutzt? Ich nehme J
+                                { value: "J", text: "Pass auf dich auf!" }
+                            ];
+                            
+                            const matchItemsL4 = [
+                                { num: 1, text: "Das ist mir <span class='vocab' data-word='wurst'>wurst</span>." },
+                                { num: 2, text: "Ich <span class='vocab' data-word='checken'>checke</span> das nicht." },
+                                { num: 3, text: "den inneren Schweinehund überwinden" },
+                                { num: 4, text: "Das ist am Arsch der Welt." },
+                                { num: 5, text: "Irre! Wahnsinn! Krass! Geil!" },
+                                { num: 6, text: "Alter Schwede! Meine Güte!" },
+                                { num: 7, text: "Mach's gut!" },
+                                { num: 8, text: "<span class='vocab' data-word='Bock haben'>Bock auf etwas haben</span>" },
+                                { num: 9, text: "<span class='vocab' data-word='bescheuert'>bescheuert</span> / deppert sein" },
+                                { num: 10, text: "<span class='vocab' data-word='nicht ganz dicht sein'>nicht ganz dicht sein</span>" }
+                            ];
+
+                            matchItemsL4.forEach(item => {
+                                let optionsHtml = '<option value="">Wählen...</option>';
+                                // Spezielle Logik für "bescheuert" (H) und "nicht ganz dicht" (I -> im PDF ' ', also evtl. auch H?)
+                                // Das PDF ist hier verwirrend. Ich biete alle Optionen an.
+                                // Das PDF (S.13) mappt 9 auf H und 10 auf I/J (nicht klar).
+                                // Ich nehme an 9->H und 10->I (neu).
+                                // A=3, B=6, C=1, D=5, E=2, F=8, G=4, H=9, J=7, "leicht verrückt" ist 10?
+                                // OK, das PDF-Layout ist: 1-C, 2-E, 3-A, 4-G, 5-D, 6-B, 7-J, 8-F, 9-H, 10-' ' (leer) -> 10-I
+                                // Ich füge "leicht verrückt sein" als "I" hinzu, wie im HTML-Code-Kommentar.
+                                
+                                const allOptions = [
+                                    { value: "A", text: "sich stark motivieren müssen, etwas zu tun" },
+                                    { value: "B", text: "Oh mein Gott!" },
+                                    { value: "C", text: "Das ist mir egal." },
+                                    { value: "D", text: "Toll! Großartig!" },
+                                    { value: "E", text: "Ich verstehe das nicht." },
+                                    { value: "F", text: "Lust auf etwas haben" },
+                                    { value: "G", text: "Ein Ort, der entlegen und schwer erreichbar ist" },
+                                    { value: "H", text: "verrückt sein" },
+                                    { value: "I", text: "leicht verrückt sein" },
+                                    { value: "J", text: "Pass auf dich auf!" }
+                                ];
+
+                                allOptions.forEach(opt => {
+                                    optionsHtml += `<option value="${opt.value}">${opt.value}. ${opt.text}</option>`;
+                                });
+
+                                document.write(`
+                                    <div class="flex items-center space-x-4">
+                                        <span class="w-1/2">${item.num}. ${item.text}</span>
+                                        <select class="w-1/2 p-2 border rounded-lg" id="match-l4-${item.num}">
+                                            ${optionsHtml}
+                                        </select>
+                                    </div>
+                                `);
+                            });
+                        </script>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkMatchL4()">Proveri</button>
+                    <div id="match-l4-feedback" class="mt-4"></div>
+                </div>
+
+            </div>
+
+            <!-- Lektion 5: Jugendsprache (Seite 17-18) -->
+            <div id="l5" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Lektion 5: Jugendsprache</h2>
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Was bedeuten diese Ausdrücke in der Standardsprache?</h3>
+                    <div class="space-y-4">
+                        <script>
+                            const matchOptionsL5 = [
+                                { value: "A", text: "realitätsfern" },
+                                { value: "B", text: "die Fähigkeit zu flirten" },
+                                { value: "C", text: "jemand, der einen guten Style hat" },
+                                { value: "D", text: "Kumpel, Freund" },
+                                { value: "E", text: "hoffentlich" },
+                                { value: "F", text: "mit etwas angeben" },
+                                { value: "G", text: "jemanden auf frischer Tat ertappen" },
+                                { value: "H", text: "spießige, überkorrekte und humorlose Person" },
+                                { value: "I", text: "sich sehr unhöflich benehmen" },
+                                { value: "J", text: "selbstbewusste und unabhängige Person" }
+                            ];
+                            
+                            const matchItemsL5 = [
+                                { num: 1, text: "<span class='vocab' data-word='Digga'>Digga</span> / Bro" },
+                                { num: 2, text: "<span class='vocab' data-word='flexen'>flexen</span>" },
+                                { num: 3, text: "<span class='vocab' data-word='Alman'>Alman</span>" },
+                                { num: 4, text: "<span class='vocab' data-word='delulu'>delulu</span>" },
+                                { num: 5, text: "<span class='vocab' data-word='caught in 4k'>caught in 4k</span>" },
+                                { num: 6, text: "<span class='vocab' data-word='Rizz'>Rizz</span>" },
+                                { num: 7, text: "<span class='vocab' data-word='Sigma'>Sigma</span>" },
+                                { num: 8, text: "<span class='vocab' data-word='Drip'>Drip</span>" },
+                                { num: 9, text: "<span class='vocab' data-word='Inshallah'>Inshallah</span>" },
+                                { num: 10, text: "<span class='vocab' data-word='bodenlos'>bodenlos</span>" }
+                            ];
+
+                            matchItemsL5.forEach(item => {
+                                let optionsHtml = '<option value="">Wählen...</option>';
+                                matchOptionsL5.forEach(opt => {
+                                    optionsHtml += `<option value="${opt.value}">${opt.value}. ${opt.text}</option>`;
+                                });
+
+                                document.write(`
+                                    <div class="flex items-center space-x-4">
+                                        <span class="w-1/3">${item.num}. ${item.text}</span>
+                                        <select class="w-2/3 p-2 border rounded-lg" id="match-l5-${item.num}">
+                                            ${optionsHtml}
+                                        </select>
+                                    </div>
+                                `);
+                            });
+                        </script>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkMatchL5()">Proveri</button>
+                    <div id="match-l5-feedback" class="mt-4"></div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Schreiben Sie einen Comic</h3>
+                    <p class="mb-4">Da wir keine Bilder zeichnen können, schreiben Sie einen kurzen Dialog (wie im Comic auf S. 18), in dem Sie einige jugendsprachliche Ausdrücke verwenden.</p>
+                    <textarea class="w-full p-2 border rounded-lg" rows="6" placeholder="Person A: Ey Digga, was geht? ..."></textarea>
+                    <button class="mt-4 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700">Spremi</button>
+                </div>
+            </div>
+
+            <!-- Lektion 6: Denglisch (Seite 19-22) -->
+            <div id="l6" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Lektion 6: Denglisch</h2>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <p class="italic mb-2">"Hey, bist du grad <span class="vocab" data-word="busy">busy</span> oder hast du schnell Zeit?"</p>
+                    <p class="italic mb-2 text-right">"Alles gut, <span class="vocab" data-word="Smalltalk">Smalltalk</span> geht immer!"</p>
+                    <p class="italic mb-2">"Sicher? Lass uns ansonsten die Tage nochmal <span class="vocab" data-word="chatten">chatten</span>!"</p>
+                    <p class="italic mb-2 text-right">"Sehr <span class="vocab" data-word="cool">cool</span>. Ich <span class="vocab" data-word="call">call</span> dich später - <span class="vocab" data-word="see you">see you</span>!"</p>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Denglisch</h3>
+                    <p class="text-gray-700 leading-relaxed">
+                        In einer aktuellen wissenschaftlichen Studie der Universität Leipzig wurde untersucht, wie stark Anglizismen heute die deutsche Sprache beeinflussen. Die Forscherinnen und Forscher beobachteten über ein Jahr lang Fernsehsendungen, Zeitungsartikel, Werbung und Gespräche im Alltag. Ziel der Studie war es herauszufinden, in welchen Situationen Menschen besonders häufig englische Wörter benutzen und wie diese Wörter verstanden werden.
+                        <br><br>
+                        Die Ergebnisse zeigen, dass Anglizismen vor allem in Bereichen wie Technik, Mode und Medien sehr <span class="vocab" data-word="verbreitet">verbreitet</span> sind. Besonders Wörter wie „Smartphone", „<span class="vocab" data-word="Update">Update</span>", „Online" oder „<span class="vocab" data-word="Event">Event</span>" wurden oft verwendet. Viele Menschen benutzen diese Begriffe ganz <span class="vocab" data-word="selbstverständlich">selbstverständlich</span>, weil sie sie täglich hören. Die Studie zeigt auch, dass vor allem jüngere Menschen unter 30 Jahren viele englische Ausdrücke verwenden. Für sie wirken diese Wörter modern und international.
+                        <br><br>
+                        Ein weiterer wichtiger Punkt der Studie ist die Rolle von sozialen Medien. Plattformen wie Instagram und TikTok sind international, und viele Inhalte kommen aus englischsprachigen Ländern. Deshalb übernehmen viele Jugendliche englische Wörter direkt, ohne nach einer deutschen Übersetzung zu suchen. Begriffe wie „<span class="vocab" data-word="Follower">Follower</span>", „<span class="vocab" data-word="Story">Story</span>" oder „<span class="vocab" data-word="Like">Like</span>" gehören inzwischen zum normalen Sprachgebrauch.
+                        <br><br>
+                        Aber die Studie zeigt auch, dass nicht alle Menschen diese Entwicklung positiv sehen. Vor allem ältere Menschen berichten, dass sie sich manchmal <span class="vocab" data-word="ausgeschlossen">ausgeschlossen</span> fühlen, wenn zu viele Anglizismen benutzt werden. In Interviews sagten einige Teilnehmende, dass sie Wörter wie „<span class="vocab" data-word="Meeting">Meeting</span>" oder „<span class="vocab" data-word="Feedback">Feedback</span>" verwirrend finden, obwohl es gute deutsche <span class="vocab" data-word="Alternativen">Alternativen</span> wie „Besprechung" oder „Rückmeldung" gibt. Einige Sprachwissenschaftlerinnen und -wissenschaftler warnen sogar, dass die deutsche Sprache <span class="vocab" data-word="langfristig">langfristig</span> an Klarheit verlieren könnte, wenn zu viele fremde Ausdrücke übernommen werden.
+                        <br><br>
+                        Am Ende der Studie empfehlen die Forscherinnen und Forscher einen <span class="vocab" data-word="ausgewogenen">ausgewogenen</span> Umgang mit Anglizismen. Sie sagen, dass die deutsche Sprache sich immer weiterentwickelt und newe Wörter durchaus <span class="vocab" data-word="bereichern">bereichern</span> können. Gleichzeitig sei es wichtig, verständliche Sprache zu verwenden, damit niemand <span class="vocab" data-word="ausgeschlossen">ausgeschlossen</span> wird. Die beste Lösung ist daher eine gute Mischung: englische Wörter verwenden, wenn sie praktisch sind, aber schöne deutsche Wörter nicht vergessen.
+                    </p>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Fragen zum Text</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="q6-1" class="block font-medium mb-1">Was war das Ziel der wissenschaftlichen Studie der Universität Leipzig?</label>
+                            <textarea id="q6-1" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q6-2" class="block font-medium mb-1">In welchen Bereichen kommen Anglizismen laut der Studie besonders häufig vor und warum?</label>
+                            <textarea id="q6-2" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q6-3" class="block font-medium mb-1">Welche Rolle spielen soziale Medien bei der Verbreitung von englischen Wörtern im Deutschen?</label>
+                            <textarea id="q6-3" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q6-4" class="block font-medium mb-1">Warum fühlen sich vor allem ältere Menschen durch die zunehmende Verwendung von Anglizismen manchmal ausgeschlossen?</label>
+                            <textarea id="q6-4" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q6-5" class="block font-medium mb-1">Welche Empfehlung geben die Forscherinnen und Forscher am Ende der Studie im Umgang mit Anglizismen?</label>
+                            <textarea id="q6-5" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700">Proveri</button>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Pro & Contra Anglizismen</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="font-semibold mb-2">Pro-Argumente</h4>
+                            <textarea class="w-full p-2 border rounded-lg" rows="5" placeholder="z.B. modern, international..."></textarea>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold mb-2">Contra-Argumente</h4>
+                            <textarea class="w-full p-2 border rounded-lg" rows="5" placeholder="z.B. verwirrend, schließen Ältere aus..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Anglizismen und ihre Synonyme</h3>
+                    <p class="mb-4">Welcher der beiden Ausdrücke passt besser in die jeweilige Lücke?</p>
+                    <div class="space-y-6">
+                        
+                        <div>
+                            <h4 class="font-medium text-lg">1. das <span class="vocab" data-word="Aftershave">Aftershave</span> - das <span class="vocab" data-word="Rasierwasser">Rasierwasser</span></h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-1a" class="block">a. Mein Opa roch immer nach <input type="text" id="l6-1a" class="p-1 border rounded-md" placeholder="Aftershave/Rasierwasser">.</label>
+                                <label for="l6-1b" class="block">b. Das newe <input type="text" id="l6-1b" class="p-1 border rounded-md" placeholder="Aftershave/Rasierwasser"> vom Kenzo.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">2. das <span class="vocab" data-word="Babysitten">Babysitten</span> - Kinder betreuen</h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-2a" class="block">a. Während meines Studiums habe ich mir Geld mit <input type="text" id="l6-2a" class="p-1 border rounded-md" placeholder="Babysitten/Kinder betreuen"> verdient.</label>
+                                <label for="l6-2b" class="block">b. Sie wollte ihre Kinder nicht so gerne von fremden Leuten <input type="text" id="l6-2b" class="p-1 border rounded-md" placeholder="Babysitten/Kinder betreuen"> lassen.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">3. die <span class="vocab" data-word="Band">Band</span> - die Musikgruppe</h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-3a" class="block">a. An der Schule gibt es eine Fußballmannschaft und eine <input type="text" id="l6-3a" class="p-1 border rounded-md" placeholder="Band/Musikgruppe">.</label>
+                                <label for="l6-3b" class="block">b. Seine <input type="text" id="l6-3b" class="p-1 border rounded-md" placeholder="Band/Musikgruppe"> spielt Jazz und Blues.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">4. <span class="vocab" data-word="Camping">Camping</span> - Zelten</h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-4a" class="block">a. Deutscher <input type="text" id="l6-4a" class="p-1 border rounded-md" placeholder="Camping/Zelten">-Club</label>
+                                <label for="l6-4b" class="block">b. Wir können im Hotel übernachten, aber <input type="text" id="l6-4b" class="p-1 border rounded-md" placeholder="Camping/Zelten"> ist auch eine gute Alternative.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">5. <span class="vocab" data-word="checken">checken</span> - <span class="vocab" data-word="kontrollieren">kontrollieren</span></h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-5a" class="block">a. An der Grenze werden die Ausweise <input type="text" id="l6-5a" class="p-1 border rounded-md" placeholder="checken/kontrollieren">.</label>
+                                <label for="l6-5b" class="block">b. Ich habe beschlossen, am Wochenende meine E-Mails nicht mehr zu <input type="text" id="l6-5b" class="p-1 border rounded-md" placeholder="checken/kontrollieren">.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">6. der <span class="vocab" data-word="Drink">Drink</span> - das <span class="vocab" data-word="Getränk">Getränk</span></h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-6a" class="block">a. Mein Lieblings<input type="text" id="l6-6a" class="p-1 border rounded-md" placeholder="Drink/Getränk"> ist Kirsch-Bananensaft.</label>
+                                <label for="l6-6b" class="block">b. Mein Lieblings<input type="text" id="l6-6b" class="p-1 border rounded-md" placeholder="Drink/Getränk"> ist Wodka Lemon.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">7. der <span class="vocab" data-word="Lunch">Lunch</span> - das <span class="vocab" data-word="Mittagessen">Mittagessen</span></h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-7a" class="block">a. Bei uns zu Hause gibt es d<input type="text" id="l6-7a" class="p-1 border rounded-md" placeholder="Lunch/Mittagessen"> immer um halb eins.</label>
+                                <label for="l6-7b" class="block">b. Unser Info-<input type="text" id="l6-7b" class="p-1 border rounded-md" placeholder="Lunch/Mittagessen"> findet montags von 11 bis 14 Uhr statt.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">8. das <span class="vocab" data-word="Make-Up">Make-Up</span> - die <span class="vocab" data-word="Schminke">Schminke</span></h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-8a" class="block">a. Sie verlässt das Haus nie, ohne perfekt <input type="text" id="l6-8a" class="p-1 border rounded-md" placeholder="Make-Up/Schminke"> aufgetragen zu haben.</label>
+                                <label for="l6-8b" class="block">b. Anna ist eine natürliche Frau, die kein <input type="text" id="l6-8b" class="p-1 border rounded-md" placeholder="Make-Up/Schminke"> braucht.</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">9. <span class="vocab" data-word="shoppen">shoppen</span> - <span class="vocab" data-word="einkaufen">einkaufen</span></h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-9a" class="block">a. Anna (zu ihrer Freundin): „Kommst du am Samstag mit <input type="text" id="l6-9a" class="p-1 border rounded-md" placeholder="shoppen/einkaufen">? Ich brauche newe Schuhe."</label>
+                                <label for="l6-9b" class="block">b. Anna (zu ihrem Mann): „Kannst du am Samstag für das Wochenende <input type="text" id="l6-9b" class="p-1 border rounded-md" placeholder="shoppen/einkaufen">? Denk bitte vor allem daran, Milch mitzubringen!"</label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-medium text-lg">10. <span class="vocab" data-word="testen">testen</span> - <span class="vocab" data-word="ausprobieren">ausprobieren</span></h4>
+                            <div class="ml-4 mt-2 space-y-2">
+                                <label for="l6-10a" class="block">a. Unsere Software können Sie 30 Tage kostenlos <input type="text" id="l6-10a" class="p-1 border rounded-md" placeholder="testen/ausprobieren">.</label>
+                                <label for="l6-10b" class="block">b. Am Wochenende möchte ich ein Kuchenrezept <input type="text" id="l6-10b" class="p-1 border rounded-md" placeholder="testen/ausprobieren">.</label>
+                            </div>
+                        </div>
+
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700" onclick="checkDenglisch()">Proveri</button>
+                    <div id="denglisch-feedback" class="mt-4"></div>
+                </div>
+
+            </div>
+
+            <!-- Lektion 7: Körpersprache (Seite 23-25) -->
+            <div id="l7" class="lesson-content">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Lektion 7: Körpersprache</h2>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <blockquote class="border-l-4 border-blue-500 pl-4 italic text-xl text-gray-700 mb-6">
+                        “Man kann nicht nicht kommunizieren.” <span class="text-base not-italic">- Paul Watzlawick</span>
+                    </blockquote>
+                    <p class="mb-2">Welche Bedeutung könnte man der <span class="vocab" data-word="Körpersprache">Körpersprache</span> beimessen?</p>
+                    <p class="mb-2">Welche Rolle spielt sie im Leben?</p>
+                    <p>Welche Informationen bekommen wir von der <span class="vocab" data-word="Körpersprache">Körpersprache</span> eines Menschen?</p>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Begriffe der Körpersprache</h3>
+                    <p class="mb-4">Da wir die Bilder nicht verwenden, hier ist die Liste der Begriffe aus der Übung. Was bedeuten sie? Wann würden Sie das tun?</p>
+                    <ul class="list-disc list-inside columns-2">
+                        <li><span class="vocab" data-word="die Stirn runzeln">die Stirn runzeln</span></li>
+                        <li><span class="vocab" data-word="die Nase rümpfen">die Nase rümpfen</span></li>
+                        <li><span class="vocab" data-word="mit den Schultern zucken">mit den Schultern zucken</span></li>
+                        <li><span class="vocab" data-word="die Augenbrauen hochziehen">die Augenbrauen hochziehen</span></li>
+                        <li><span class="vocab" data-word="mit den Augen rollen">mit den Augen rollen</span></li>
+                        <li><span class="vocab" data-word="mit den Augen zwinkern">mit den Augen zwinkern</span></li>
+                        <li><span class="vocab" data-word="die Lippen schürzen">die Lippen schürzen/spitzen</span></li>
+                        <li><span class="vocab" data-word="die Zähne fletschen">die Zähne fletschen</span></li>
+                        <li><span class="vocab" data-word="eine Grimasse schneiden">eine Grimasse schneiden</span></li>
+                        <li><span class="vocab" data-word="den Kopf schütteln">den Kopf schütteln</span></li>
+                        <li><span class="vocab" data-word="nicken">nicken</span></li>
+                        <li>eine Haarsträhne um den Finger zwirbeln</li>
+                        <li>die Finger spreizen</li>
+                        <li><span class="vocab" data-word="die Hand zur Faust ballen">die Hand zur Faust ballen</span></li>
+                        <li>die Arme <span class="vocab" data-word="verschränkt">verschränken</span></li>
+                        <li><span class="vocab" data-word="die Beine übereinanderschlagen">die Beine übereinanderschlagen</span></li>
+                        <li>im Schneidersitz sitzen</li>
+                        <li>die Mundwinkel nach unten ziehen</li>
+                        <li>den Zeigefinger erheben</li>
+                        <li>die Merkel-Raute machen</li>
+                    </ul>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Körpersprache in der Kommunikation</h3>
+                    <p class="text-gray-700 leading-relaxed">
+                        In einer aktuellen wissenschaftlichen Studie der Universität Freiburg wurde untersucht, wie wichtig <span class="vocab" data-word="Körpersprache">Körpersprache</span> in der zwischenmenschlichen Kommunikation ist. Die Forscherinnen und Forscher beobachteten dafür Gespräche in Schulen, Firmen und öffentlichen Situationen. Außerdem wurden über 200 Personen zu ihren Erfahrungen befragt. Ziel der Studie war es herauszufinden, wie Menschen Körpersignale verstehen und wie stark sie unsere Kommunikation beeinflussen.
+                        <br><br>
+                        Die Ergebnisse zeigen, dass <span class="vocab" data-word="Körpersprache">Körpersprache</span> oft mehr sagt als Worte. <span class="vocab" data-word="Mimik">Mimik</span>, <span class="vocab" data-word="Gestik">Gestik</span>, <span class="vocab" data-word="Körperhaltung">Körperhaltung</span> und <span class="vocab" data-word="Blickkontakt">Blickkontakt</span> spielen eine sehr große Rolle. Wenn jemand freundlich lächelt und offen steht, wirkt diese Person <span class="vocab" data-word="sympathisch">sympathisch</span> und interessiert. Wenn jemand dagegen die Arme <span class="vocab" data-word="verschränkt">verschränkt</span> und kaum <span class="vocab" data-word="Blickkontakt">Blickkontakt</span> hält, kann das kalt oder unsicher wirken. Die Studie zeigt, dass viele Menschen diese Signale <span class="vocab" data-word="unbewusst">unbewusst</span> <span class="vocab" data-word="wahrnehmen">wahrnehmen</span> und darauf reagieren, ohne darüber nachzudenken.
+                        <br><br>
+                        Besonders interessant ist die Rolle von <span class="vocab" data-word="Körpersprache">Körpersprache</span> im Berufsleben. In Gesprächen, <span class="vocab" data-word="Vorstellungsgesprächen">Vorstellungsgesprächen</span> oder Teamarbeiten entscheiden Körpersignale oft darüber, wie kompetent oder <span class="vocab" data-word="vertrauenswürdig">vertrauenswürdig</span> eine Person wirkt. Viele Arbeitgeber achten deshalb bewusst auf Haltung und <span class="vocab" data-word="Auftreten">Auftreten</span>. Die Studie empfiehlt, in wichtigen Situationen ruhig und aufrecht zu stehen und klar zu sprechen, um Selbstbewusstsein auszudrücken.
+                        <br><br>
+                        Auch in sozialen Medien spielt <span class="vocab" data-word="Körpersprache">Körpersprache</span> eine Rolle, vor allem in Videochats. Da persönliche Treffen nicht immer möglich sind, müssen Menschen lernen, Körpersignale über den Bildschirm zu senden. Die Forscherinnen und Forscher beobachteten, dass viele Menschen in Videokonferenzen weniger <span class="vocab" data-word="gestikulieren">gestikulieren</span> und dadurch manchmal unsicher erscheinen.
+                        <br><br>
+                        Die Studie zeigt jedoch auch, dass <span class="vocab" data-word="Körpersprache">Körpersprache</span> in verschiedenen Kulturen unterschiedlich verstanden wird. Ein <span class="vocab" data-word="Blickkontakt">Blickkontakt</span> kann in einem Land Interesse bedeuten, in einem anderen aber als <span class="vocab" data-word="unhöflich">unhöflich</span> gelten. Daher ist es wichtig, <span class="vocab" data-word="sensibel">sensibel</span> und offen für Unterschiede zu sein.
+                        <br><br>
+                        Am Ende empfehlen die Wissenschaftlerinnen und Wissenschaftler, sich der eigenen <span class="vocab" data-word="Körpersprache">Körpersprache</span> <span class="vocab" data-word="bewusster">bewusster</span> zu werden. Ein ehrliches Lächeln, ein ruhiger Atem und ein offener Körper zeigen Respekt und Interesse und helfen, besser miteinander zu kommunimunizieren.
+                    </p>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-sm mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Fragen zum Text</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="q7-1" class="block font-medium mb-1">Was war das Ziel der wissenschaftlichen Studie der Universität Freiburg?</label>
+                            <textarea id="q7-1" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q7-2" class="block font-medium mb-1">Welche Rolle spielen Mimik, Gestik und Körperhaltung laut den Studienergebnissen in der Kommunikation?</label>
+                            <textarea id="q7-2" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q7-3" class="block font-medium mb-1">Warum ist Körpersprache im Berufsleben besonders wichtig und wie kann man dort einen guten Eindruck machen?</label>
+                            <textarea id="q7-3" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q7-4" class="block font-medium mb-1">Welche Veränderungen in der Körpersprache konnten die Forschenden bei Videochats beobachten?</label>
+                            <textarea id="q7-4" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label for="q7-5" class="block font-medium mb-1">Warum ist es laut Studie wichtig, kulturelle Unterschiede in der Körpersprache zu berücksichtigen?</label>
+                            <textarea id="q7-5" class="w-full p-2 border rounded-lg" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <button class="mt-6 bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700">Proveri</button>
+                </div>
+
+            </div>
+            
+            <!-- (Weitere Lektionen hier...) -->
+
+        </main>
+    </div>
+
+    <!-- === MODALS === -->
+
+    <!-- Vokabular-Popup Modal -->
+    <div id="vocab-modal" class="modal-container">
+        <div class="modal-content">
+            <span class="modal-close" id="vocab-modal-close">&times;</span>
+            <h2 id="vocab-german" class="text-2xl font-bold mb-4"></h2>
+            <p class="text-lg mb-2"><strong>Prevod:</strong> <span id="vocab-serbian"></span></p>
+            <p class="text-lg mb-6"><strong>Primer:</strong> <span id="vocab-example" class="italic"></span></p>
+            <button id="add-to-list-btn" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 transition duration-200">
+                <i class="fas fa-plus mr-2"></i>Dodaj u listu reči
+            </button>
+        </div>
+    </div>
+
+    <!-- Wortliste Modal -->
+    <div id="word-list-modal" class="modal-container">
+        <div class="modal-content max-w-2xl">
+            <span class="modal-close" id="word-list-modal-close">&times;</span>
+            <h2 class="text-2xl font-bold mb-4">Moja lista reči</h2>
+            <div id="word-list-content" class="mb-6 max-h-64 overflow-y-auto">
+                <!-- Wörter werden hier per JS eingefügt -->
+                <p class="text-gray-500">Lista je prazna. Kliknite na reči u tekstu da ih dodate.</p>
+            </div>
+            <button id="create-flashcards-btn" class="w-full bg-green-600 text-white py-3 px-4 rounded-lg hover:bg-green-700 transition duration-200 disabled:bg-gray-400">
+                <i class="fas fa-clone mr-2"></i>Napravi flash kartice
+            </button>
+        </div>
+    </div>
+
+    <!-- Text-Hilfe Modal -->
+    <div id="help-modal" class="modal-container">
+        <div class="modal-content">
+            <span class="modal-close" id="help-modal-close">&times;</span>
+            <h2 id="help-modal-title" class="text-2xl font-bold mb-4"></h2>
+            <div id="help-modal-body"></div>
+        </div>
+    </div>
+    
+    <!-- Feedback/Hinweis Modal -->
+    <div id="feedback-modal" class="modal-container">
+        <div class="modal-content">
+            <span class="modal-close" id="feedback-modal-close">&times;</span>
+            <h2 class="text-2xl font-bold mb-4">Feedback</h2>
+            <div id="feedback-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- === FLASHCARD VIEW === -->
+    <div id="flashcard-view" class="flashcard-view">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-2xl font-bold">Flashcards</h2>
+            <button id="close-flashcards-btn" class="bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700">&times; Zatvori</button>
+        </div>
+        
+        <div id="flashcard-container" class="flashcard-container">
+            <div class="flashcard-inner">
+                <div id="flashcard-front" class="flashcard-front"></div>
+                <div id="flashcard-back" class="flashcard-back"></div>
+            </div>
+        </div>
+        
+        <div class="text-center mt-6">
+            <p id="flashcard-counter" class="text-gray-600 mb-4">Reč 1 / 10</p>
+            <div class="flex justify-center space-x-4">
+                <button id="flashcard-prev" class="bg-gray-300 text-gray-800 py-2 px-6 rounded-lg hover:bg-gray-400 disabled:opacity-50">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <button id="flashcard-flip" class="bg-blue-600 text-white py-2 px-6 rounded-lg hover:bg-blue-700">
+                    Okreni
+                </button>
+                <button id="flashcard-next" class="bg-gray-300 text-gray-800 py-2 px-6 rounded-lg hover:bg-gray-400 disabled:opacity-50">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- JavaScript Logik -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // === STATE ===
+            let wordList = JSON.parse(localStorage.getItem('wordList')) || [];
+            let currentFlashcardIndex = 0;
+            let currentVocabWord = null;
+
+            // === ELEMENTS ===
+            const sidebar = document.getElementById('sidebar');
+            const menuBtn = document.getElementById('menu-btn');
+            const contentContainer = document.querySelector('.md\\:ml-64');
+            const navLinks = document.querySelectorAll('.nav-link');
+            const lessonContents = document.querySelectorAll('.lesson-content');
+            
+            const vocabModal = document.getElementById('vocab-modal');
+            const vocabModalClose = document.getElementById('vocab-modal-close');
+            const addToListBtn = document.getElementById('add-to-list-btn');
+
+            const wordListModal = document.getElementById('word-list-modal');
+            const wordListBtn = document.getElementById('word-list-btn');
+            const wordListBtnMobile = document.getElementById('word-list-btn-mobile');
+            const wordListModalClose = document.getElementById('word-list-modal-close');
+            const wordListContent = document.getElementById('word-list-content');
+            const createFlashcardsBtn = document.getElementById('create-flashcards-btn');
+
+            const helpModal = document.getElementById('help-modal');
+            const helpModalClose = document.getElementById('help-modal-close');
+            
+            const feedbackModal = document.getElementById('feedback-modal');
+            const feedbackModalClose = document.getElementById('feedback-modal-close');
+
+            const flashcardView = document.getElementById('flashcard-view');
+            const closeFlashcardsBtn = document.getElementById('close-flashcards-btn');
+            const flashcardContainer = document.getElementById('flashcard-container');
+            const flashcardFront = document.getElementById('flashcard-front');
+            const flashcardBack = document.getElementById('flashcard-back');
+            const flashcardPrev = document.getElementById('flashcard-prev');
+            const flashcardNext = document.getElementById('flashcard-next');
+            const flashcardFlip = document.getElementById('flashcard-flip');
+            const flashcardCounter = document.getElementById('flashcard-counter');
+
+            // === FUNCTIONS ===
+
+            // Lektions-Navigation
+            function showLesson(lessonId) {
+                lessonContents.forEach(lesson => {
+                    if (lesson.id === lessonId) {
+                        lesson.classList.add('active');
+                    } else {
+                        lesson.classList.remove('active');
+                    }
+                });
+                // Aktiven Link hervorheben
+                navLinks.forEach(link => {
+                    if (link.dataset.lesson === lessonId) {
+                        link.classList.add('bg-gray-200', 'font-semibold');
+                    } else {
+                        link.classList.remove('bg-gray-200', 'font-semibold');
+                    }
+                });
+                // Mobile-Menü schließen
+                if (sidebar) sidebar.classList.remove('active');
+                if (contentContainer) contentContainer.classList.remove('opacity-50');
+            }
+
+            // Vokabel-Popup
+            function showVocabPopup(word) {
+                if (vocabulary[word]) {
+                    currentVocabWord = word;
+                    const data = vocabulary[word];
+                    document.getElementById('vocab-german').textContent = word;
+                    document.getElementById('vocab-serbian').textContent = data.serbian;
+                    document.getElementById('vocab-example').textContent = data.example;
+                    vocabModal.classList.add('active');
+                }
+            }
+
+            function closeVocabPopup() {
+                vocabModal.classList.remove('active');
+                currentVocabWord = null;
+            }
+
+            // Wortliste
+            function addToWordList() {
+                if (currentVocabWord) {
+                    const data = vocabulary[currentVocabWord];
+                    if (!wordList.some(item => item.german === currentVocabWord)) {
+                        wordList.push({
+                            german: currentVocabWord,
+                            serbian: data.serbian,
+                            example: data.example
+                        });
+                        localStorage.setItem('wordList', JSON.stringify(wordList));
+                        updateWordListUI();
+                    }
+                    closeVocabPopup();
+                }
+            }
+
+            function updateWordListUI() {
+                if (wordList.length === 0) {
+                    wordListContent.innerHTML = '<p class="text-gray-500">Lista je prazna. Kliknite na reči u tekstu da ih dodate.</p>';
+                    createFlashcardsBtn.disabled = true;
+                } else {
+                    wordListContent.innerHTML = ''; // Leeren
+                    const list = document.createElement('ul');
+                    list.className = 'space-y-3';
+                    wordList.forEach((item, index) => {
+                        const li = document.createElement('li');
+                        li.className = 'flex justify-between items-center p-2 rounded hover:bg-gray-100';
+                        li.innerHTML = `
+                            <div>
+                                <strong class="text-gray-800">${item.german}</strong>
+                                <span class="text-gray-600"> - ${item.serbian}</span>
+                            </div>
+                            <button class="text-red-500 hover:text-red-700" data-index="${index}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        `;
+                        list.appendChild(li);
+                    });
+                    wordListContent.appendChild(list);
+                    createFlashcardsBtn.disabled = false;
+                }
+            }
+
+            function removeFromWordList(index) {
+                wordList.splice(index, 1);
+                localStorage.setItem('wordList', JSON.stringify(wordList));
+                updateWordListUI();
+            }
+
+            function showWordListModal() {
+                updateWordListUI();
+                wordListModal.classList.add('active');
+            }
+
+            function closeWordListModal() {
+                wordListModal.classList.remove('active');
+            }
+
+            // Flashcards
+            function startFlashcards() {
+                if (wordList.length === 0) return;
+                closeWordListModal();
+                currentFlashcardIndex = 0;
+                flashcardView.classList.add('active');
+                loadFlashcard(currentFlashcardIndex);
+            }
+
+            function loadFlashcard(index) {
+                if (index < 0 || index >= wordList.length) return;
+                
+                const word = wordList[index];
+                flashcardFront.textContent = word.german;
+                flashcardBack.innerHTML = `
+                    <div class="text-center">
+                        <p class="font-bold">${word.serbian}</p>
+                        <p class="text-sm mt-4 italic">${word.example}</p>
+                    </div>`;
+                
+                flashcardContainer.classList.remove('is-flipped');
+                flashcardCounter.textContent = `Reč ${index + 1} / ${wordList.length}`;
+                
+                flashcardPrev.disabled = index === 0;
+                flashcardNext.disabled = index === wordList.length - 1;
+            }
+
+            function closeFlashcards() {
+                flashcardView.classList.remove('active');
+            }
+
+            // Text-Hilfen (Demo)
+            window.showHelpModal = (type, textId) => {
+                const title = document.getElementById('help-modal-title');
+                const body = document.getElementById('help-modal-body');
+                
+                if (type === 'simplify') {
+                    title.textContent = 'Pojednostavi tekst (Demo)';
+                    body.innerHTML = `
+                        <p>Ova funkcija bi koristila AI da preformuliše tekst jednostavnijim rečima.</p>
+                        <p class="mt-4 p-4 bg-gray-100 rounded"><strong>Primer pojednostavljenja za L3:</strong><br>
+                        Naučnici su hteli da znaju da li jezik utiče na to kako vidimo svet. Testirali su ljude koji govore nemački, engleski i ruski. Rusi imaju dve reči za "plavo" (svetlo i tamno). Zbog toga su brže prepoznavali razliku između svetlo i tamno plave boje na testu. To pokazuje da jezik koji govorimo malo menja kako vidimo stvari.</p>
+                    `;
+                }
+                
+                if (type === 'summary') {
+                    title.textContent = 'Pomoć za rezime (Demo)';
+                    body.innerHTML = `
+                        <p>Evo ključnih tačaka iz teksta koje treba uključiti u rezime:</p>
+                        <ul class="list-disc list-inside my-4 p-4 bg-gray-100 rounded">
+                            <li><strong>Glavna tema:</strong> Studija o Sapir-Whorf hipotezi (veza između jezika i percepcije).</li>
+                            <li><strong>Metoda:</strong> Poređenje govornika nemačkog, engleskog i ruskog u percepciji plave boje.</li>
+                            <li><strong>Ključni nalaz:</strong> Govornici ruskog brže razlikuju nijanse plave jer njihov jezik ima posebne reči za njih.</li>
+                            <li><strong>Zaključak:</strong> Jezik ne određuje u potpunosti misli, ali utiče na to kako brže percipiramo svet.</li>
+                        </ul>
+                        <p><strong>Primer dobrog rezimea:</strong><br>
+                        Studija Humboldt univerziteta istraživala je Sapir-Whorf hipotezu, poredeći govornike ruskog, nemačkog i engleskog. Pošto ruski jezik razlikuje "svetlo plavu" i "tamno plavu" kao posebne reči, govornici ruskog su na testu znatno brže prepoznavali te nijanse. Ovo potvrđuje da jezik, iako ne određuje misli, utiče na brzinu i način na koji percipiramo svet oko sebe.</p>
+                    `;
+                }
+                
+                helpModal.classList.add('active');
+            }
+
+            // Feedback-Modal (Demo)
+            window.showFeedbackModal = (title, message) => {
+                document.getElementById('feedback-modal-body').innerHTML = `
+                    <h3 class="text-xl font-semibold mb-2">${title}</h3>
+                    <p>${message}</p>
+                `;
+                feedbackModal.classList.add('active');
+            }
+
+            // Übungs-Checks (Demo)
+            window.checkSortExercise = () => {
+                const correct = {
+                    "sort-sagen": "neutral", "sort-sprechen": "neutral", "sort-reden": "neutral", "sort-mitteilen": "neutral", "sort-berichten": "neutral",
+                    "sort-überzeugen": "sprechakt", "sort-behaupten": "sprechakt", "sort-bitten": "sprechakt", "sort-versprechen": "sprechakt", "sort-zugeben": "sprechakt", "sort-vorwerfen": "sprechakt", "sort-leugnen": "sprechakt",
+                    "sort-kreischen": "laut", "sort-jubeln": "laut", "sort-donnern": "laut", "sort-schimpfen": "laut", "sort-brüllen": "laut", "sort-schreien": "laut",
+                    "sort-diskutieren": "meinung", "sort-debattieren": "meinung", "sort-sich-streiten": "meinung", "sort-argumentieren": "meinung",
+                    "sort-jammern": "viel", "sort-schwatzen": "viel", "sort-faseln": "viel", "sort-plaudern": "viel", "sort-labern": "viel", "sort-quatschen": "viel", "sort-meckern": "viel", "sort-nörgeln": "viel",
+                    "sort-murmeln": "leise", "sort-flüstern": "leise", "sort-tuscheln": "leise", "sort-wispern": "leise",
+                    "sort-stottern": "störung", "sort-lispeln": "störung"
+                };
+                
+                // 3 Übrige: meckern, nörgeln (viel) und ? - Im PDF steht "Drei Verben bleiben übrig". In meiner Zählung (36 Wörter) bleiben 0 übrig, wenn man meckern/nörgeln zu 'viel' zählt.
+                // Ich bewerte alle.
+                
+                let correctCount = 0;
+                let total = 0;
+                
+                for (const [id, category] of Object.entries(correct)) {
+                    const select = document.getElementById(id);
+                    if (select) {
+                        total++;
+                        if (select.value === category) {
+                            select.style.borderColor = 'green';
+                            correctCount++;
+                        } else {
+                            select.style.borderColor = 'red';
+                        }
+                    }
+                }
+                
+                let feedback = `Imate ${correctCount} od ${total} tačnih odgovora. Pokušajte ponovo!`;
+                if(correctCount === total) feedback = "Sve je tačno! Odlično!";
+                
+                document.getElementById('sort-feedback').innerHTML = feedback;
+            }
+            
+            window.checkRedewendung1 = () => {
+                const answers = {
+                    "redewendung1": "reden",
+                    "redewendung2": ["sprechen", "sein"],
+                    "redewendung3": "mund",
+                    "redewendung4": "wort"
+                };
+                let feedback = '';
+                let allCorrect = true;
+
+                for (const [id, correctValue] of Object.entries(answers)) {
+                    const input = document.getElementById(id);
+                    if (input) {
+                        const value = input.value.toLowerCase().trim();
+                        if (Array.isArray(correctValue) ? correctValue.includes(value) : value === correctValue) {
+                            input.style.borderColor = 'green';
+                        } else {
+                            input.style.borderColor = 'red';
+                            allCorrect = false;
+                        }
+                    }
+                }
+                
+                if (allCorrect) {
+                    feedback = "Sve je tačno!";
+                } else {
+                    feedback = "Pokušajte ponovo. Proverite crvena polja.";
+                }
+                document.getElementById('redewendung1-feedback').innerHTML = feedback;
+            }
+            
+            window.checkRedewendung2 = () => {
+                const answers = {
+                    "satz1": "klartext",
+                    "satz2": "das letzte wort",
+                    "satz3": "kein blatt vor den mund",
+                    "satz4": "spricht bände",
+                    "satz5": "ins gewissen reden",
+                    "satz6": "gut zu sprechen",
+                    "satz7": "gebe das wort",
+                    "satz8": "sprechen die gleiche sprache",
+                    "satz9": "schauten auf den mund",
+                    "satz10": "um den heißen brei",
+                    "satz11": "den mund aufmachen",
+                    "satz12": "auf den mund gefallen",
+                    "satz13": "verliert kein wort",
+                    "satz14": "tacheles reden",
+                    "satz15": "halte mein wort",
+                    "satz16": "nach dem mund"
+                };
+                
+                let correctCount = 0;
+                const total = Object.keys(answers).length;
+
+                for (const [id, correct] of Object.entries(answers)) {
+                     const input = document.getElementById(id);
+                     if (!input) continue;
+                     
+                     // Erwarte die exakte Antwort (ignoriere Groß/Kleinschreibung und Leerzeichen)
+                     const userValue = input.value.toLowerCase().trim().replace(/\s+/g, ' ');
+                     
+                     if (userValue === correct) {
+                         input.style.borderColor = 'green';
+                         correctCount++;
+                     } else {
+                         input.style.borderColor = 'red';
+                     }
+                }
+                const feedback = `${correctCount} / ${total} tačno. ${correctCount === total ? 'Odlično!' : 'Pokušajte ponovo.'}`;
+                document.getElementById('redewendung2-feedback').innerHTML = feedback;
+            }
+
+            window.checkVarietaten = () => {
+                const correct = {
+                    "var1": "fachsprache",
+                    "var2": ["schriftsprache", "ho sprache"], // Erlaube "Schriftsprache" oder "Hochsprache"
+                    "var3": "muttersprache",
+                    "var4a": ["dialekt", "mundart"],
+                    "var4b": "umgangssprache",
+                    "var5": "amtssprache",
+                    "var6": "körpersprache",
+                    "var7": ["zeichensprache", "gebärdensprache"],
+                    "var8": "jugendsprache"
+                };
+                
+                let correctCount = 0;
+                const total = Object.keys(correct).length;
+
+                for (const [id, correctAnswers] of Object.entries(correct)) {
+                    const input = document.getElementById(id);
+                    if (!input) continue;
+                    
+                    const userValue = input.value.toLowerCase().trim().replace(/[\/]/g, ' '); // Entferne /
+                    
+                    let isCorrect = false;
+                    if (Array.isArray(correctAnswers)) {
+                        // Prüfe, ob die Eingabe EINE der korrekten Antworten enthält
+                        isCorrect = correctAnswers.some(ans => userValue.includes(ans));
+                    } else {
+                        isCorrect = userValue.includes(correctAnswers);
+                    }
+                    
+                    if (isCorrect && userValue.length > 2) { // Stelle sicher, dass nicht nur " " eingegeben wird
+                        input.style.borderColor = 'green';
+                        correctCount++;
+                    } else {
+                        input.style.borderColor = 'red';
+                    }
+                }
+                const feedback = `${correctCount} / ${total} tačno. ${correctCount === total ? 'Odlično!' : 'Pokušajte ponovo.'}`;
+                document.getElementById('varietaten-feedback').innerHTML = feedback;
+            }
+            
+            window.checkMatchL4 = () => {
+                const correct = { 1: "C", 2: "E", 3: "A", 4: "G", 5: "D", 6: "B", 7: "J", 8: "F", 9: "H", 10: "I" };
+                let correctCount = 0;
+                for (let i = 1; i <= 10; i++) {
+                    const select = document.getElementById(`match-l4-${i}`);
+                    if (select.value === correct[i]) {
+                        select.style.borderColor = 'green';
+                        correctCount++;
+                    } else {
+                        select.style.borderColor = 'red';
+                    }
+                }
+                document.getElementById('match-l4-feedback').innerHTML = `${correctCount} / 10 tačno.`;
+            }
+
+            window.checkMatchL5 = () => {
+                const correct = { 1: "D", 2: "F", 3: "H", 4: "A", 5: "G", 6: "B", 7: "J", 8: "C", 9: "E", 10: "I" };
+                let correctCount = 0;
+                for (let i = 1; i <= 10; i++) {
+                    const select = document.getElementById(`match-l5-${i}`);
+                    if (select.value === correct[i]) {
+                        select.style.borderColor = 'green';
+                        correctCount++;
+                    } else {
+                        select.style.borderColor = 'red';
+                    }
+                }
+                document.getElementById('match-l5-feedback').innerHTML = `${correctCount} / 10 tačno.`;
+            }
+            
+            window.checkDenglisch = () => {
+                const correct = {
+                    "l6-1a": "rasierwasser", "l6-1b": "aftershave",
+                    "l6-2a": "babysitten", "l6-2b": "betreuen", // 'Kinder betreuen' ist richtig
+                    "l6-3a": "musikgruppe", "l6-3b": "band",
+                    "l6-4a": "camping", "l6-4b": "zelten",
+                    "l6-5a": "kontrollieren", "l6-5b": "checken",
+                    "l6-6a": "getränk", "l6-6b": "drink",
+                    "l6-7a": "mittagessen", "l6-7b": "lunch",
+                    "l6-8a": "make-up", "l6-8b": "schminke",
+                    "l6-9a": "shoppen", "l6-9b": "einkaufen",
+                    "l6-10a": "testen", "l6-10b": "ausprobieren"
+                };
+                let correctCount = 0;
+                let total = 0;
+                for (const [id, answer] of Object.entries(correct)) {
+                    total++;
+                    const input = document.getElementById(id);
+                    if (input.value.toLowerCase().trim().includes(answer)) {
+                        input.style.borderColor = 'green';
+                        correctCount++;
+                    } else {
+                        input.style.borderColor = 'red';
+                    }
+                }
+                document.getElementById('denglisch-feedback').innerHTML = `${correctCount} / ${total} tačno.`;
+            }
+
+            window.checkL3Questions = () => {
+                // Demo-Feedback für die erste Frage
+                const answer1 = document.getElementById('q3-1').value;
+                if (answer1.length < 10) {
+                    showFeedbackModal(
+                        'Pokušajte ponovo!', 
+                        'Vaš odgovor na prvo pitanje je prekratak. Pokušajte da budete detaljniji. <br><br><strong>Hint:</strong> Odgovor se nalazi u prvom pasusu. O čemu su naučnici hteli da saznaju više?'
+                    );
+                } else {
+                     showFeedbackModal(
+                        'Dobar odgovor!', 
+                        'Vaš odgovor na prvo pitanje je dobar početak. <br><br><strong>Deo teksta:</strong> "...ob unsere Muttersprache beeinflusst, wie wir die Welt wahrnehmen." <br><br>Tačno ste identifikovali glavnu temu!'
+                    );
+                }
+            }
+
+
+            // === EVENT LISTENERS ===
+
+            // Mobile Menü
+            if (menuBtn) {
+                menuBtn.addEventListener('click', () => {
+                    if (sidebar) sidebar.classList.toggle('active');
+                    if (contentContainer) contentContainer.classList.toggle('opacity-50');
+                });
+            }
+
+            // Lektionen-Links
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const lessonId = e.currentTarget.dataset.lesson;
+                    showLesson(lessonId);
+                });
+            });
+
+            // Vokabel-Wörter (delegiert)
+            document.body.addEventListener('click', (e) => {
+                const vocabSpan = e.target.closest('.vocab');
+                if (vocabSpan) {
+                    showVocabPopup(vocabSpan.dataset.word);
+                }
+            });
+
+            // Vokabel-Modal
+            if (vocabModalClose) vocabModalClose.addEventListener('click', closeVocabPopup);
+            if (addToListBtn) addToListBtn.addEventListener('click', addToWordList);
+
+            // Wortliste-Modal
+            if (wordListBtn) wordListBtn.addEventListener('click', showWordListModal);
+            if (wordListBtnMobile) wordListBtnMobile.addEventListener('click', showWordListModal);
+            if (wordListModalClose) wordListModalClose.addEventListener('click', closeWordListModal);
+            if (wordListContent) {
+                wordListContent.addEventListener('click', (e) => {
+                    const removeBtn = e.target.closest('button');
+                    if (removeBtn) {
+                        const index = removeBtn.dataset.index;
+                        removeFromWordList(index);
+                    }
+                });
+            }
+            if (createFlashcardsBtn) createFlashcardsBtn.addEventListener('click', startFlashcards);
+
+            // Flashcards
+            if (closeFlashcardsBtn) closeFlashcardsBtn.addEventListener('click', closeFlashcards);
+            if (flashcardFlip) flashcardFlip.addEventListener('click', () => flashcardContainer.classList.toggle('is-flipped'));
+            if (flashcardNext) {
+                flashcardNext.addEventListener('click', () => {
+                    currentFlashcardIndex++;
+                    loadFlashcard(currentFlashcardIndex);
+                });
+            }
+            if (flashcardPrev) {
+                flashcardPrev.addEventListener('click', () => {
+                    currentFlashcardIndex--;
+                    loadFlashcard(currentFlashcardIndex);
+                });
+            }
+            
+            // Text-Hilfe Modal
+            if (helpModalClose) helpModalClose.addEventListener('click', () => helpModal.classList.remove('active'));
+            
+            // Feedback Modal
+            if (feedbackModalClose) feedbackModalClose.addEventListener('click', () => feedbackModal.classList.remove('active'));
+
+            // Global Click-Handler (Modals schließen)
+            window.addEventListener('click', (e) => {
+                if (e.target === vocabModal) closeVocabPopup();
+                if (e.target === wordListModal) closeWordListModal();
+                if (e.target === helpModal) helpModal.classList.remove('active');
+                if (e.target === feedbackModal) feedbackModal.classList.remove('active');
+            });
+
+            // === INITIALISIERUNG ===
+            showLesson('l1'); // Starte mit Lektion 1
+            
+            // Vokabular-Scanner (Dieser Teil ist jetzt stabil)
+            document.querySelectorAll('.vocab').forEach(span => {
+                const word = span.dataset.word;
+                if (!word) {
+                    console.warn('Vocab span missing data-word:', span);
+                    return;
+                }
+                span.addEventListener('click', () => {
+                    showVocabPopup(word);
+                });
+            });
+            
+        });
+    </script>
+</body>
+</html>
